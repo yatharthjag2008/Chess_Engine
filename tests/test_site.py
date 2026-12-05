@@ -15,7 +15,7 @@ import pytest
 from test_web_js import _Quiet, browser_or_skip, check_results, dump_dom
 
 ROOT = Path(__file__).resolve().parents[1]
-UNIT_TESTS = 43     # tests in site/tests/unit_tests.js
+UNIT_TESTS = 44     # tests in site/tests/unit_tests.js
 PLAY_TESTS = 58    # tests in site/tests/play_tests.js
 ANALYSE_TESTS = 11  # tests in site/tests/analyse_tests.js
 STOCKFISH_TESTS = 7  # tests in site/tests/stockfish_tests.js
@@ -43,7 +43,7 @@ def test_assemble_copies_the_site_and_the_shared_files(tmp_path) -> None:
             "model/model.json", "model/model.bin", ".nojekyll", "pieces/wK.svg", "pieces/bP.svg",
             "pieces/LICENSE.txt", "data/openings.json", "js/openings.js",
             "analyse.html", "js/analyse.js", "js/rating.js", "js/games.js", "data/rating.json",
-            "js/stockfish.js", "js/pool.js", "js/dial.js", "data/dial.json", "js/rating_worker.js", "vendor/stockfish/stockfish-18-lite-single.js",
+            "js/stockfish.js", "js/pool.js", "js/dial.js", "js/analytics.js", "data/dial.json", "js/rating_worker.js", "vendor/stockfish/stockfish-18-lite-single.js",
             "vendor/stockfish/stockfish-18-lite-single.wasm", "vendor/stockfish/COPYING.txt",
             "review.html", "js/review.js", "js/review_page.js", "css/review.css"} <= set(files)
     assert not any(f.startswith("tests/") for f in files), "tests are not published"
@@ -193,3 +193,16 @@ def test_a_game_survives_a_reload(tmp_path) -> None:
     """A real reload in the browser: the saved game is restored."""
     # Two page loads, each loading the model: under a busy machine the first try sometimes runs out of time.
     _run_page(tmp_path, "reload.html", 1, budget_ms=120000, attempts=3)
+
+
+def test_every_page_counts_visits_and_nothing_else() -> None:
+    """The three public pages load GoatCounter's script (visit counts), and no other third-party script."""
+    import re
+
+    for page in ("index.html", "analyse.html", "review.html"):
+        html = (ROOT / "site" / page).read_text(encoding="utf-8")
+        scripts = re.findall(r"<script[^>]*src=\"([^\"]+)\"", html)
+        assert "//gc.zgo.at/count.js" in scripts, page
+        assert 'data-goatcounter="https://yatharthjaggi.goatcounter.com/count"' in html, page
+        assert all(s.startswith("js/") or s == "//gc.zgo.at/count.js" for s in scripts), (page, scripts)
+

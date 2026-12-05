@@ -17,6 +17,7 @@ import { classify, describeSide, evalGraph, gameAccuracy, keyMoments, moveAccura
 import { MATE_CP, finishedEval } from "../js/stockfish.js";
 import { coachGame, explainLevel, explainMistake, hangingPieces, newlyHanging } from "../js/coach.js";
 import { HintBudget, HintEngine, detailFor, makeHint, moveThemes, threatenedPiece } from "../js/hints.js";
+import { pendingCount, track } from "../js/analytics.js";
 import { ADAPTIVE, LiveAdjuster, botRatingFor, expectedScore, readProfile, recordGame, scoreFor,
          updateRating } from "../js/adaptive.js";
 
@@ -800,6 +801,27 @@ test("hints: the per-game budget counts positions, and each request goes one tie
   message = null;
   try { new HintBudget(0).take(a); } catch (err) { message = err.message; }
   equal(message, "Hints are off for this game.");
+});
+
+// ------------------------------------------------------------------ usage counts
+
+test("tracking: an action is counted as a path and a title only, and waits for the script", async () => {
+  equal(window.goatcounter, undefined, "the test pages do not load GoatCounter");
+  equal(track("game-start/1500/5min", "Game started"), false, "not loaded yet: kept for later");
+  equal(pendingCount(), 1);
+  const sent = [];
+  window.goatcounter = { count: (event) => sent.push(event) };
+  try {
+    await new Promise((resolve) => setTimeout(resolve, 1100));
+    equal(sent, [{ path: "game-start/1500/5min", title: "Game started", event: true }], "sent once the script is there");
+    equal(pendingCount(), 0);
+    equal(track("review/run", "Review run"), true);
+    equal(sent[1], { path: "review/run", title: "Review run", event: true });
+    window.goatcounter = { count: () => { throw new Error("blocked"); } };
+    equal(track("hint/nudge"), true, "a failing counter never breaks the page");
+  } finally {
+    delete window.goatcounter;
+  }
 });
 
 run();
