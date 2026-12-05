@@ -11,6 +11,7 @@ import { loadOpenings, openingOf } from "./openings.js";
 import { PRESETS, parsePosition } from "./position.js";
 import { ADAPTIVE, LiveAdjuster, botRatingFor, readProfile, recordGame, scoreFor } from "./adaptive.js";
 import { loadDial, makeDial } from "./dial.js";
+import { track } from "./analytics.js";
 import { HINTS, HintBudget, HintEngine } from "./hints.js";
 import { StockfishAnalyzer } from "./stockfish.js";
 
@@ -531,6 +532,7 @@ export async function askHint() {
     if (ui.chess.fen() !== fen) return null;                 // the position changed meanwhile
     ui.hints.take(fen);
     ui.hint = { fen, data };
+    track(`hint/${tier}`, "Hint used");
     return data;
   } catch (err) {
     setStatus(`No hint: ${err.message}`);
@@ -582,6 +584,7 @@ function finish(text, winner) {
   if (ui.clock) ui.clock.stop();
   setStatus(text);
   ui.sounds.play(winner === null ? "draw" : winner === ui.human ? "win" : "lose");
+  track(`game-end/${winner === null ? "draw" : winner === ui.human ? "win" : "loss"}`, "Game finished");
   recordResult(winner);
   const banner = $("result-banner");
   const heading = document.createElement("h2");
@@ -727,6 +730,10 @@ export async function newGame({ rating, color, time = "none", start = null, diff
   $("result-banner").hidden = true;
   ui.board.setOrientation(color === "black" ? "black" : "white");
   ui.sounds.play("start");
+  // Usage count (anonymous): the strength, the clock and the kind of game, nothing else.
+  track(`game-start/${rating}/${ui.time === "none" ? "untimed" : `${ui.time}min`}`
+        + (ui.startFen === START ? "" : "/from-position") + (mode === "off" ? "" : `/${mode}`), "Game started");
+  if (ui.styleName) track(`style/${ui.styleName}`, "Style chosen");
   render();
   if (ui.chess.turn() !== ui.human) await botTurn();          // the bot's move first (Black, or its turn in a position)
 }
@@ -833,11 +840,13 @@ function handOver(store, url, open) {
 
 /** The Analyse page estimates how strong you played in this game. */
 export function analyseGame({ open = openPage } = {}) {
+  track("play/analyse-this-game", "Analyse this game");
   return handOver(saved.handoff, "analyse.html#game", open);
 }
 
 /** The Review page judges every move of this game with Stockfish. */
 export function reviewGame({ open = openPage } = {}) {
+  track("play/review-this-game", "Review this game");
   return handOver(saved.review, "review.html#game", open);
 }
 

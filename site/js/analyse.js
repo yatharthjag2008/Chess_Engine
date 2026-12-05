@@ -6,6 +6,7 @@ import { playerGames } from "./games.js";
 import { SOURCES, fetchGames } from "./imports.js";
 import { stored } from "./storage.js";
 import { ScoringPool, scoreSide } from "./pool.js";
+import { track } from "./analytics.js";
 
 const handoff = stored("human-chess-site.analyse");   // a game handed over by the play page
 import { describeEstimate, estimateFromBucketLL, loadRatingData, moveBucketLL, opponentFits } from "./rating.js";
@@ -137,8 +138,10 @@ export async function fetchRecent() {
     $("player-name").value = games[0].name;              // as the site spells it
     $("estimate-status").textContent = `Fetched ${games.length} game${games.length === 1 ? "" : "s"} of `
       + `${games[0].name} from ${SOURCES[source].name}. Press Estimate.`;
+    track(`analyse/fetch/${source}`, "Games fetched");      // the site, never the username
     return games.length;
   } catch (err) {
+    track(`analyse/fetch-failed/${source}`, "Fetch failed");
     $("estimate-error").textContent = err.message;
     $("estimate-error").hidden = false;
     $("estimate-status").textContent = "";
@@ -168,6 +171,7 @@ export async function estimate() {
       render(result, player);
       const moves = result.results.reduce((n, r) => n + r.estimate.moves, 0);
       $("estimate-status").textContent = `Done: ${moves} moves scored at every rating.`;
+      track("analyse/estimate", "Rating estimated");
     }
     return result;
   } finally {

@@ -10,6 +10,7 @@ import { loadModel } from "./engine.js";
 import { coachGame } from "./coach.js";
 import { estimateFromBucketLL, loadRatingData } from "./rating.js";
 import { ScoringPool, scoreSide } from "./pool.js";
+import { track } from "./analytics.js";
 import { stored } from "./storage.js";
 
 const $ = (id) => document.getElementById(id);
@@ -110,6 +111,7 @@ export async function startReview(text = $("review-pgn").value, depth = Number($
     ui.pgn = splitPgn(text)[0];
     ui.side = sideFor(game.headers);
     showReview();
+    track(`review/run/depth-${depth}`, "Review run");
     return review;
   } catch (err) {
     $("review-error").textContent = `The review failed: ${err.message}`;
@@ -447,6 +449,7 @@ export async function startCoach(rating = Number($("coach-rating") ? $("coach-ra
     });
     ui.coach = { report, ratingSource: source };
     renderCoach();
+    track(`review/coach/${source}`, "Coach used");
     return ui.coach;
   } catch (err) {
     panel.replaceChildren(el("h2", null, "Coach"), el("p", "coach-stats", `The coach is unavailable: ${err.message}`));

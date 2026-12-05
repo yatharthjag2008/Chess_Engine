@@ -164,6 +164,23 @@ test("the coach estimates your rating when the game has none (the real model)", 
   equal([typed.report.rating, typed.ratingSource], [1700, "given"]);
 });
 
+test("usage counts: a review and the coach are counted", async () => {
+  const sent = [];
+  window.goatcounter = { count: (event) => sent.push(event.path) };
+  try {
+    page.ui.makeAnalyzer = () => scripted({});
+    page.ui.analyzer = null;
+    await page.startReview(BLUNDER_GAME.replace('[Black "Bob"]', '[Black "Bob"]\n[BlackElo "1250"]'), 10);
+    page.ui.model = { predict(position) { const m = position.moves({ verbose: true })[0]; return { moves: [{ uci: m.lan, san: m.san, prob: 1 }] }; } };
+    $("flip").click();
+    await page.startCoach();
+    equal(sent, ["review/run/depth-10", "review/coach/pgn"]);
+  } finally {
+    delete window.goatcounter;
+    page.ui.model = null;
+  }
+});
+
 test("with the real Stockfish: the blunder is found and the mate is the best move", async () => {
   page.ui.makeAnalyzer = (depth) => new StockfishAnalyzer({ depth, multipv: 3 });
   page.ui.analyzer = null;

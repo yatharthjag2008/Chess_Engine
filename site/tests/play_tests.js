@@ -1065,4 +1065,25 @@ test("the honest dial: measured strengths, and the bot imitates the players who 
   equal([$("rating").min, $("rating").max], ["800", "2400"]);
 });
 
+test("usage counts: games, results, hints and hand-overs, and nothing personal", async () => {
+  site.ui.random = () => 0.5;
+  const sent = [];
+  window.goatcounter = { count: (event) => sent.push(event.path) };
+  try {
+    await site.newGame({ rating: 1500, color: "white", time: "5", hints: 3 });
+    await site.play("e2e4");
+    site.ui.hintEngine = { async hint(fen, tier) { const { makeHint } = await import("../js/hints.js"); return makeHint(fen, "d2d4", tier, 0.2); } };
+    await site.askHint();
+    site.resign();
+    site.reviewGame({ open: () => {} });
+    localStorage.removeItem("human-chess-site.review");
+    await site.newGame({ rating: 1500, color: "white", difficulty: "live" });
+    equal(sent, ["game-start/1500/5min", "hint/nudge", "game-end/loss", "play/review-this-game",
+                 "game-start/1500/untimed/live"]);
+    assert(sent.every((p) => !/[A-Z]|\s/.test(p)), "short anonymous paths only");
+  } finally {
+    delete window.goatcounter;
+  }
+});
+
 run();

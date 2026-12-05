@@ -222,4 +222,26 @@ test("an opponent whose rating does not fit the moves is flagged, and left out o
   equal(result.overall.opponentsUsed, 3 - left);
 });
 
+test("usage counts: an estimate and a fetch are counted, the username never", async () => {
+  const sent = [];
+  window.goatcounter = { count: (event) => sent.push(event.path) };
+  try {
+    analyse.page.fetchImpl = fakeFetch({ "https://lichess.org/api/games/user/someplayer": [200, LICHESS_PGN] }).impl;
+    $("source").value = "lichess";
+    $("username").value = "someplayer";
+    await analyse.fetchRecent();
+    $("username").value = "ghost";
+    analyse.page.fetchImpl = fakeFetch({ "https://lichess.org/api/games/user/ghost": [404, "<!DOCTYPE html>"],
+                                         "https://lichess.org/api/user/ghost": [404, { error: "Not found" }] }).impl;
+    await analyse.fetchRecent();
+    $("pgn-text").value = `[White "a"]\n[Black "b"]\n[Result "*"]\n\n1. e4 e5 *\n`;
+    $("player-name").value = "";
+    await analyse.estimate();
+    equal(sent, ["analyse/fetch/lichess", "analyse/fetch-failed/lichess", "analyse/estimate"]);
+    assert(!sent.some((p) => p.includes("someplayer") || p.includes("ghost")), "no usernames");
+  } finally {
+    delete window.goatcounter;
+  }
+});
+
 run();
