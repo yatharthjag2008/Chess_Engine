@@ -13,7 +13,8 @@ and **adaptive difficulty** (the bot follows your level between games, or adjust
 plays), an **Analyse** page estimates a player's rating from pasted games, from a player's recent Lichess or Chess.com games,
 or from the game you just played, and a **Review** page judges every move with Stockfish running in the browser
 (accuracy, inaccuracies, mistakes, blunders, key moments and an eval graph) with a **coach** that compares your
-moves with your level and the next and explains your mistakes: free and unlimited, nothing uploaded. **Hints**
+moves with your level and the next and explains your mistakes: free and unlimited, and your games never leave
+the browser (the site counts only visits and which features are used, anonymously, with GoatCounter). **Hints**
 while you play (a nudge, then the piece, then the move) come from Stockfish too. Styles and ghosts trained with
 the full app can be published to the site, which then offers a Style choice.
 
