@@ -81,7 +81,7 @@ def test_default_evaluation_settings(default_config: Config) -> None:
 
 def test_default_bot_settings(default_config: Config) -> None:
     b = default_config.bot
-    assert b.temperature == 1.0 and b.top_k is None and b.top_p == 1.0 and b.min_prob == 0.0
+    assert b.temperature == 0.5 and b.top_k is None and b.top_p == 1.0 and b.min_prob == 0.05   # sampling_study.py
     assert b.model.is_absolute() and b.model.is_relative_to(PROJECT_ROOT)
     assert b.model.name == "best_model.pt"
 

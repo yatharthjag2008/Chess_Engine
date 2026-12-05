@@ -98,7 +98,7 @@ def test_load_bot_from_a_model_file(tmp_path, default_config) -> None:
     predictor = small_predictor()
     path = save_model(predictor.model, tmp_path / "m.pt", predictor.ratings)
     bot = load_bot(default_config, rating=1800, model_path=path, seed=3)
-    assert bot.rating == 1800 and bot.sampling == SamplingSettings()
+    assert bot.rating == 1800 and bot.sampling == SamplingSettings(temperature=0.5, min_prob=0.05)   # the config's
     assert bot.choose_move(chess.Board()).move in chess.Board().legal_moves
     greedy = load_bot(default_config, model_path=path, sampling=SamplingSettings(temperature=0))
     assert greedy.rating == default_config.bot.rating and greedy.sampling.greedy
