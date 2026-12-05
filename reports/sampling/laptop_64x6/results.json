@@ -1,0 +1,79 @@
+{
+ "positions": 100000,
+ "split": "val",
+ "model": "C:\\Yatharth\\Personal_Project\\Human_Chess_Engine\\checkpoints\\laptop_64x6\\best_model.pt",
+ "settings": [
+  {
+   "label": "temperature 1 (before)",
+   "temperature": 1.0,
+   "min_prob": 0.0,
+   "match": 0.2802617868041992,
+   "rare5": 0.2195683349609375,
+   "rare2": 0.10041768615722656,
+   "not_favourite": 0.5748480401611328
+  },
+  {
+   "label": "temperature 1, min 5%",
+   "temperature": 1.0,
+   "min_prob": 0.05,
+   "match": 0.33214069885253905,
+   "rare5": 1e-05,
+   "rare2": 0.0,
+   "not_favourite": 0.46910672119140623
+  },
+  {
+   "label": "temperature 0.7",
+   "temperature": 0.7,
+   "min_prob": 0.0,
+   "match": 0.33425599304199216,
+   "rare5": 0.10294621139526368,
+   "rare2": 0.032505470886230466,
+   "not_favourite": 0.44370798706054687
+  },
+  {
+   "label": "temperature 0.7, min 5%",
+   "temperature": 0.7,
+   "min_prob": 0.05,
+   "match": 0.35599355712890624,
+   "rare5": 1e-05,
+   "rare2": 0.0,
+   "not_favourite": 0.39050020751953124
+  },
+  {
+   "label": "temperature 0.5",
+   "temperature": 0.5,
+   "min_prob": 0.0,
+   "match": 0.36994412475585936,
+   "rare5": 0.03904055683135986,
+   "rare2": 0.007335218095779419,
+   "not_favourite": 0.3313593255615234
+  },
+  {
+   "label": "temperature 0.5, min 5%",
+   "temperature": 0.5,
+   "min_prob": 0.05,
+   "match": 0.3769762664794922,
+   "rare5": 1e-05,
+   "rare2": 0.0,
+   "not_favourite": 0.3099934118652344
+  },
+  {
+   "label": "temperature 0.3, min 5%",
+   "temperature": 0.3,
+   "min_prob": 0.05,
+   "match": 0.39909582275390626,
+   "rare5": 1e-05,
+   "rare2": 0.0,
+   "not_favourite": 0.19942165222167968
+  },
+  {
+   "label": "always the favourite (temperature 0)",
+   "temperature": 0.0,
+   "min_prob": 0.0,
+   "match": 0.41488,
+   "rare5": 1e-05,
+   "rare2": 0.0,
+   "not_favourite": 0.0
+  }
+ ]
+}
