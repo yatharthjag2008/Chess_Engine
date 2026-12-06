@@ -16,11 +16,16 @@ the weights cancel out and the bot plays as the model says.
 
 from __future__ import annotations
 
+import json
+import threading
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from pathlib import Path
 
+import chess
 import numpy as np
 
+from chess_engine.bot.sampling import SamplingSettings
 from chess_engine.config import ReviewConfig
 from chess_engine.review.classify import MoveClass, classify
 from chess_engine.review.scoring import win_percent
@@ -78,3 +83,105 @@ def guarded_probabilities(ucis: Sequence[str], probs: np.ndarray, best_cp: int, 
     guarded = p * np.array([weights.get(u, 1.0) for u in ucis])
     total = guarded.sum()
     return guarded / total if total > 0 else p / p.sum()
+
+
+# --------------------------------------------------------------------------- the fitted settings per rating
+
+
+@dataclass(frozen=True)
+class RatingSettings:
+    """How a bot of one rating picks its moves: carefulness and guard, from the fitted dial."""
+
+    sampling: SamplingSettings
+    guard: GuardSettings
+
+
+class GuardedDial:
+    """The fitted dial (site/data/dial.json from scripts/fit_guard.py): settings for any rating, interpolated between
+    the fitted ratings exactly as the website's dial.js does (the end settings beyond them)."""
+
+    def __init__(self, data: dict) -> None:
+        if data.get("kind") != "guarded" or len(data.get("points", [])) < 2:
+            raise ValueError("not a guarded dial (make one with scripts/fit_guard.py)")
+        self.points = sorted(data["points"], key=lambda p: p["label"])
+        self.depth = int(data.get("depth", 10))
+        self.min, self.max = int(data["min"]), int(data["max"])
+
+    @classmethod
+    def load(cls, path: str | Path) -> GuardedDial:
+        return cls(json.loads(Path(path).read_text(encoding="utf-8")))
+
+    def settings_for(self, rating: float) -> RatingSettings:
+        labels = [p["label"] for p in self.points]
+        if rating <= labels[0]:
+            i, t = 0, 0.0
+        elif rating >= labels[-1]:
+            i, t = len(labels) - 2, 1.0
+        else:
+            j = next(k for k, label in enumerate(labels) if label >= rating)
+            i, t = (j - 1, 1.0) if labels[j] == rating else (j - 1, (rating - labels[j - 1]) / (labels[j] - labels[j - 1]))
+        a, b = self.points[i], self.points[i + 1]
+
+        def mix(key: str, default: float = 1.0) -> float:
+            x, y = a.get(key, default), b.get(key, default)
+            return y if t >= 1 else x if t <= 0 else x + t * (y - x)
+
+        return RatingSettings(SamplingSettings(temperature=mix("temperature"), min_prob=mix("min_prob")),
+                              GuardSettings(keep_mistake=mix("keep_mistake"), keep_blunder=mix("keep_blunder"),
+                                            depth=self.depth, keep_inaccuracy=mix("keep_inaccuracy")))
+
+
+class GuardJudge:
+    """A Stockfish judge for the guard that several threads can share (the API serves games in parallel)."""
+
+    def __init__(self, analyzer) -> None:
+        self.analyzer = analyzer
+        self._lock = threading.Lock()
+
+    def move_values(self, board: chess.Board, moves: Sequence[chess.Move]) -> tuple[int, dict[str, int]]:
+        with self._lock:
+            return self.analyzer.move_values(board, moves)
+
+    def close(self) -> None:
+        with self._lock:
+            if hasattr(self.analyzer, "close"):
+                self.analyzer.close()
+
+
+@dataclass
+class Guard:
+    """The dial and the judge: what a bot needs to play with the guard."""
+
+    dial: GuardedDial
+    judge: object
+
+    def settings_for(self, rating: float) -> RatingSettings:
+        return self.dial.settings_for(rating)
+
+    def close(self) -> None:
+        if hasattr(self.judge, "close"):
+            self.judge.close()
+
+
+def guard_from_config(cfg, log=None) -> Guard | None:
+    """The guard the config asks for (bot.guard, bot.guard_dial), or None (switched off, no fitted dial, or no
+    Stockfish; ``log`` is told why, once)."""
+    say = log or (lambda message: None)
+    if not cfg.bot.guard:
+        return None
+    try:
+        dial = GuardedDial.load(cfg.bot.guard_dial)
+    except (OSError, ValueError) as exc:
+        say(f"no blunder guard: {exc}")
+        return None
+    from chess_engine.review.engine import StockfishAnalyzer
+    from chess_engine.stockfish import StockfishError, find_stockfish
+
+    try:
+        command = str(find_stockfish(cfg.stockfish.path))
+    except StockfishError:
+        say("no blunder guard: Stockfish not found (the bot plays without it)")
+        return None
+    return Guard(dial, GuardJudge(StockfishAnalyzer(command, depth=dial.depth, multipv=1,
+                                                     threads=cfg.stockfish.threads, hash_mb=cfg.stockfish.hash_mb)))
+

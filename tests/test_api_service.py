@@ -207,3 +207,30 @@ def test_between_games_records_rated_games_only(adaptive_service: GameService) -
     off = adaptive_service.create(NewGameRequest(adaptive="off", seed=4))
     adaptive_service.resign(off)
     assert profiles.load().games == 1
+
+
+def test_games_share_one_guard_made_once(default_config, monkeypatch) -> None:
+    """The service asks for the blunder guard once and gives every game's bot the same one."""
+    from chess_engine.api import service as service_module
+    from chess_engine.api.schemas import NewGameRequest
+
+    made = []
+
+    class _Guard:
+        judge = None
+
+        def settings_for(self, rating):
+            from chess_engine.bot.guard import GuardedDial
+
+            return GuardedDial.load(default_config.bot.guard_dial).settings_for(rating)
+
+        def close(self):
+            made.append("closed")
+
+    monkeypatch.setattr(service_module, "guard_from_config", lambda cfg: made.append("made") or _Guard())
+    svc = service_module.GameService(small_predictor(), default_config)
+    first = svc.create(NewGameRequest(rating=1500, color="white"))
+    second = svc.create(NewGameRequest(rating=1800, color="white"))
+    assert made == ["made"] and first.bot.guard is second.bot.guard
+    svc.close()
+    assert made == ["made", "closed"]

@@ -1469,7 +1469,13 @@ Stafford trap in 12 moves, a 1200 bot losing its queen. Four steps, each measure
 
 The website's dial (`site/data/dial.json`, from `fit_guard.py`) now runs 900-2300, and a strength is simply the
 rating the bot imitates and is matched to; Stockfish (already used for hints and reviews) runs in the browser for
-the check, skipped if it cannot start or the bot is in time trouble. The local app and the Lichess bot use the
-careful default sampling (temperature 0.5, 5% minimum) without the guard; `BotPlayer` takes a guard and a judge
-(a `StockfishAnalyzer`) for those that want it. Not yet measured: the guarded bot's strength against Stockfish.
+the check, skipped if it cannot start or the bot is in time trouble.
+
+The local app, the terminal game and the Lichess bot use the same fit (`bot.guard`, on by default, and
+`bot.guard_dial` in the config; `chess_engine.bot.guard.guard_from_config`): for its current rating (so live adaptive
+difficulty is followed) the bot takes the fitted carefulness and guard, with one Stockfish judge shared by all games
+and closed with the app. A temperature you set yourself is kept, still guarded; `--no-guard` (play.py,
+lichess_bot.py) or `bot.guard: false` turns it off, and without Stockfish it is off with a message. Measured on this
+laptop, the guard adds about 20-170 ms to a bot move (more candidates to judge at low ratings). Not yet measured: the
+guarded bot's strength against Stockfish.
 

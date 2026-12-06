@@ -135,6 +135,11 @@ bot:                             # step 8: playing against the model
   top_k: null                    # only consider the k likeliest moves (null = all)
   top_p: 1.0                     # only the smallest set of likeliest moves covering this probability
   min_prob: 0.05                 # never play a move the model gives less than this probability
+  # The blunder guard: before each move Stockfish judges the moves the bot might play, and inaccuracies, mistakes
+  # and blunders keep only the share fitted for the bot's rating (scripts/fit_guard.py), so it errs about as often
+  # as real players of that rating; the carefulness then comes from the same fit. Needs Stockfish (else no guard).
+  guard: true
+  guard_dial: site/data/dial.json
   seed: null                     # fixed seed for reproducible games (null = random)
 
 api:                             # step 9: FastAPI backend (the bot model and sampling come from `bot:`)

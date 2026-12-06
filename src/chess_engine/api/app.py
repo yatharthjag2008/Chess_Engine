@@ -130,6 +130,9 @@ def create_app(cfg: Config | None = None, predictor: MovePredictor | None = None
         engine = getattr(app.state, "hint_engine", None)
         if engine is not None and hasattr(engine.analyzer, "close"):
             engine.analyzer.close()
+        games = getattr(app.state, "service", None)
+        if games is not None and hasattr(games, "close"):
+            games.close()                                        # the blunder guard's Stockfish
 
     app = FastAPI(title="Human-like chess bot", version="0.1.0", lifespan=lifespan,
                   description="Play a bot that moves like human players of a chosen rating.")

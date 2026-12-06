@@ -281,6 +281,8 @@ class BotConfig(_StrictModel):
     top_p: float = Field(default=1.0, gt=0, le=1)
     min_prob: float = Field(default=0.0, ge=0, lt=1)
     seed: int | None = None
+    guard: bool = True                                # the blunder guard (chess_engine.bot.guard), if Stockfish is there
+    guard_dial: Path = Path("site/data/dial.json")    # its fitted settings per rating (scripts/fit_guard.py)
 
 
 class ApiConfig(_StrictModel):
@@ -543,7 +545,8 @@ def load_config(path: str | Path | None = None, root: Path = PROJECT_ROOT) -> Co
             "stockfish": config.stockfish.model_copy(
                 update={"path": _resolve(stockfish_path, root) if stockfish_path else None}
             ),
-            "bot": config.bot.model_copy(update={"model": _resolve(config.bot.model, root)}),
+            "bot": config.bot.model_copy(update={"model": _resolve(config.bot.model, root),
+                                                 "guard_dial": _resolve(config.bot.guard_dial, root)}),
         }
     )
 

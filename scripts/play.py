@@ -30,6 +30,7 @@ from chess_engine.bot.adaptive import AdaptiveGame, ProfileStore, bot_rating_for
 from chess_engine.bot.cli import TerminalGame, supports_unicode
 from chess_engine.bot.clock import ChessClock, TimeControl
 from chess_engine.bot.game import Game
+from chess_engine.bot.guard import guard_from_config
 from chess_engine.bot.hints import HintEngine
 from chess_engine.bot.player import BotError, load_bot, sampling_from_config
 from chess_engine.bot.sampling import SamplingSettings
@@ -59,6 +60,8 @@ def main(argv: list[str] | None = None, read=input, write=print) -> int:
     parser.add_argument("--adaptive", choices=["off", "between", "live"], default=None,
                         help="adaptive difficulty (default: adaptive.mode in the config); 'between' ignores --rating")
     parser.add_argument("--style", default=None, help="play in a trained style or ghost (see train_style.py --list)")
+    parser.add_argument("--no-guard", action="store_true",
+                        help="play without the blunder guard (bot.guard in the config; needs Stockfish)")
     parser.add_argument("--hints", type=int, default=None,
                         help="hints allowed in the game (default: hints.limit in the config; 0 = none)")
     args = parser.parse_args(argv)
@@ -82,7 +85,9 @@ def main(argv: list[str] | None = None, read=input, write=print) -> int:
                 rating = bot_rating_for(profile.rating, cfg.adaptive)
             if args.your_rating is None:
                 args.your_rating = int(round(profile.rating))
-        bot = load_bot(cfg, rating, args.model, sampling, args.seed)
+        guard = None if args.no_guard else guard_from_config(cfg, log=lambda m: print(m, file=sys.stderr))
+        explicit = any(v is not None for v in (args.temperature, args.top_k, args.top_p))
+        bot = load_bot(cfg, rating, args.model, sampling, args.seed, guard=guard, explicit_sampling=explicit)
         style = None
         if args.style:
             adapter, style = library_for(cfg).load(args.style, bot.predictor.model)

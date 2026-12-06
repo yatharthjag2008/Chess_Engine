@@ -22,7 +22,8 @@ import os
 import sys
 from collections.abc import Callable
 
-from chess_engine.bot.player import BotError, BotPlayer, check_rating, sampling_from_config
+from chess_engine.bot.guard import guard_from_config
+from chess_engine.bot.player import BotError, check_rating, make_bot, sampling_from_config
 from chess_engine.bot.sampling import SamplingSettings
 from chess_engine.config import ConfigError, load_config
 from chess_engine.lichess_bot import ChallengePolicy, GameSettings, LichessClient, LichessError, run_bot
@@ -46,6 +47,8 @@ def main(argv: list[str] | None = None, write: Callable[[str], None] = print, se
     rated.add_argument("--rated-only", action="store_true")
     parser.add_argument("--style", default=None, help="play in a trained style or ghost")
     parser.add_argument("--temperature", type=float, default=None)
+    parser.add_argument("--no-guard", action="store_true",
+                        help="play without the blunder guard (bot.guard in the config; needs Stockfish)")
     parser.add_argument("--max-games", type=int, default=None, help="stop after this many games")
     parser.add_argument("--model", default=None)
     parser.add_argument("--config", default=None)
@@ -75,8 +78,16 @@ def main(argv: list[str] | None = None, write: Callable[[str], None] = print, se
               + (f"each opponent's rating {args.offset:+d}" if args.match_opponent else f"rated {args.rating}")
               + (f", in the style of {predictor.info.player}" if args.style else "")
               + f"; accepting {', '.join(args.speeds)}. Ctrl+C to stop.")
-        played = run_bot(client, lambda rating: BotPlayer(predictor, rating, sampling), policy, settings,
-                         username=account["id"], max_games=args.max_games, log=write)
+        guard = None if args.no_guard else guard_from_config(cfg, log=write)
+        if guard is not None:
+            write("With the blunder guard: it errs about as often as real players of its rating.")
+        try:
+            played = run_bot(client, lambda rating: make_bot(predictor, rating, sampling, guard,
+                                                             explicit_sampling=args.temperature is not None),
+                             policy, settings, username=account["id"], max_games=args.max_games, log=write)
+        finally:
+            if guard is not None:
+                guard.close()
     except KeyboardInterrupt:
         write("Stopped.")
         return 0

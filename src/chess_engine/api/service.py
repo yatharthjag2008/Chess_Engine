@@ -41,8 +41,9 @@ from chess_engine.api.store import GameStore, Session
 from chess_engine.bot.adaptive import AdaptiveGame, ProfileStore, bot_rating_for
 from chess_engine.bot.clock import ChessClock, TimeControl
 from chess_engine.bot.game import Game, IllegalMoveError
+from chess_engine.bot.guard import guard_from_config
 from chess_engine.bot.hints import HintBudget, HintEngine, HintError, Tier
-from chess_engine.bot.player import BotPlayer, sampling_from_config
+from chess_engine.bot.player import BotPlayer, make_bot, sampling_from_config
 from chess_engine.bot.sampling import SamplingSettings
 from chess_engine.config import Config
 from chess_engine.model.inference import MovePredictor
@@ -80,6 +81,9 @@ class GameService:
         self._now = now
         # Your adaptive-difficulty rating (read when a game starts, written when a rated game ends).
         self.profiles = profiles or ProfileStore(cfg.paths.data_dir / cfg.adaptive.profile_file, cfg.adaptive)
+        # The blunder guard (chess_engine.bot.guard): one Stockfish judge for every game, started with the first game.
+        self._guard = None
+        self._guard_checked = False
         # Trained styles and ghosts (step 19), loaded once each.
         self.styles = StyleLibrary(cfg.paths.data_dir / cfg.style.directory)
         self._style_predictors: dict[str, tuple[StylePredictor, StyleSummary]] = {}
@@ -108,6 +112,18 @@ class GameService:
 
     # ------------------------------------------------------------------ creating
 
+    def guard(self):
+        """The blunder guard the config asks for (None if it is off or Stockfish is missing); made once."""
+        if not self._guard_checked:
+            self._guard_checked = True
+            self._guard = guard_from_config(self.cfg)
+        return self._guard
+
+    def close(self) -> None:
+        """Stop the guard's Stockfish."""
+        if self._guard is not None:
+            self._guard.close()
+
     def _sampling(self, request: NewGameRequest) -> SamplingSettings:
         base = sampling_from_config(self.cfg.bot)
         return SamplingSettings(
@@ -133,7 +149,8 @@ class GameService:
         predictor, style = self.predictor, None
         if request.style:
             predictor, style = self.style_predictor(request.style)
-        bot = BotPlayer(predictor, rating, self._sampling(request), request.seed)
+        explicit = any(v is not None for v in (request.temperature, request.top_k, request.top_p))
+        bot = make_bot(predictor, rating, self._sampling(request), self.guard(), request.seed, explicit)
         bot_name = f"Bot {bot.rating}" + (f" ({style.player} {style.kind})" if style else "")
         white, black = ("You", bot_name) if human == chess.WHITE else (bot_name, "You")
         white_elo, black_elo = ((request.your_rating, bot.rating) if human == chess.WHITE

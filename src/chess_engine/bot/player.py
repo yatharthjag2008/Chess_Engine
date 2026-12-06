@@ -23,7 +23,7 @@ from pathlib import Path
 import chess
 import numpy as np
 
-from chess_engine.bot.guard import GuardSettings, guarded_probabilities
+from chess_engine.bot.guard import Guard, GuardSettings, guarded_probabilities
 from chess_engine.bot.sampling import SamplingSettings, adjust_probabilities, sample_index
 from chess_engine.config import BotConfig, Config, RatingsConfig
 from chess_engine.model.inference import MovePredictor, MoveProbability, load_model
@@ -71,18 +71,30 @@ class BotPlayer:
         rating: The rating the bot imitates.
         sampling: How to pick among the model's moves (default: exactly as often as humans do).
         seed: Seed for reproducible move choices (None = different every game).
-        guard / judge: The blunder guard (chess_engine.bot.guard) and what judges the moves for it (anything with
-            ``move_values(board, moves)``, e.g. a StockfishAnalyzer); without both, no guard.
+        guard / judge: The blunder guard: fixed GuardSettings with a judge (anything with
+            ``move_values(board, moves)``, e.g. a StockfishAnalyzer), or a Guard (the fitted dial and its judge),
+            whose carefulness and guard are then looked up for the bot's current rating on every move (adaptive
+            difficulty can change it). Without one, no guard.
+        explicit_sampling: With a Guard, keep ``sampling`` (one the user chose) instead of the dial's carefulness.
     """
 
     def __init__(self, predictor: MovePredictor, rating: int, sampling: SamplingSettings | None = None,
-                 seed: int | None = None, guard: GuardSettings | None = None, judge=None) -> None:
+                 seed: int | None = None, guard: GuardSettings | Guard | None = None, judge=None,
+                 explicit_sampling: bool = False) -> None:
         self.predictor = predictor
         self.rating = check_rating(rating)
         self.sampling = sampling or SamplingSettings()
         self.rng = np.random.default_rng(seed)
         self.guard = guard
         self.judge = judge
+        self.explicit_sampling = explicit_sampling
+
+    def current_settings(self) -> tuple[SamplingSettings, GuardSettings | None, object]:
+        """The sampling, guard settings and judge for the next move."""
+        if isinstance(self.guard, Guard):
+            fitted = self.guard.settings_for(self.rating)
+            return (self.sampling if self.explicit_sampling else fitted.sampling), fitted.guard, self.guard.judge
+        return self.sampling, self.guard, self.judge
 
     @property
     def bucket(self) -> str:
@@ -127,15 +139,23 @@ class BotPlayer:
         if len(candidates) == 1:
             only = candidates[0]
             return BotMove(only.move, only.san, only.prob, 1.0, candidates, prediction.wdl)
-        play = adjust_probabilities(np.array([c.prob for c in candidates]), self.sampling)
-        if self.guard is not None and self.judge is not None and not self.guard.off:
+        sampling, guard, judge = self.current_settings()
+        play = adjust_probabilities(np.array([c.prob for c in candidates]), sampling)
+        if guard is not None and judge is not None and not guard.off:
             possible = [c.move for c, p in zip(candidates, play) if p > 0]
             if len(possible) > 1:
-                best_cp, values = self.judge.move_values(board, possible)
-                play = guarded_probabilities([c.move.uci() for c in candidates], play, best_cp, values, self.guard)
+                best_cp, values = judge.move_values(board, possible)
+                play = guarded_probabilities([c.move.uci() for c in candidates], play, best_cp, values, guard)
         index = sample_index(play, self.rng)
         chosen = candidates[index]
         return BotMove(chosen.move, chosen.san, chosen.prob, float(play[index]), candidates, prediction.wdl)
+
+
+def make_bot(predictor: MovePredictor, rating: int, sampling: SamplingSettings, guard: Guard | None = None,
+             seed: int | None = None, explicit_sampling: bool = False) -> BotPlayer:
+    """A bot of ``rating``; with ``guard``, it plays with the fitted dial's carefulness and blunder guard for its
+    rating (``explicit_sampling``: keep ``sampling`` instead, e.g. a temperature the user chose, but still guard)."""
+    return BotPlayer(predictor, rating, sampling, seed, guard=guard, explicit_sampling=explicit_sampling)
 
 
 def sampling_from_config(bot: BotConfig) -> SamplingSettings:
@@ -149,8 +169,11 @@ def load_bot(
     sampling: SamplingSettings | None = None,
     seed: int | None = None,
     device: str = "cpu",
+    guard: Guard | None = None,
+    explicit_sampling: bool = False,
 ) -> BotPlayer:
-    """A bot from a saved model; anything not given comes from ``cfg.bot``.
+    """A bot from a saved model; anything not given comes from ``cfg.bot``. With ``guard`` (see
+    chess_engine.bot.guard.guard_from_config) it plays with the fitted dial's carefulness and blunder guard.
 
     Raises:
         BotError: the model file does not exist or the rating is out of range.
@@ -161,4 +184,4 @@ def load_bot(
     rating = check_rating(rating if rating is not None else cfg.bot.rating)
     predictor = load_model(path, device).predictor(device)
     return BotPlayer(predictor, rating, sampling or sampling_from_config(cfg.bot),
-                     seed if seed is not None else cfg.bot.seed)
+                     seed if seed is not None else cfg.bot.seed, guard=guard, explicit_sampling=explicit_sampling)
