@@ -149,3 +149,31 @@ def test_a_guarded_bot_with_real_stockfish(default_config, stockfish) -> None:
         assert bot.choose_move(board).move in board.legal_moves
     finally:
         guard.close()
+
+
+def test_a_calibrated_dial_maps_a_strength_to_the_rating_imitated() -> None:
+    """A calibrated dial's label is a measured strength; its points say which rating the model imitates for it."""
+    from chess_engine.bot.guard import Guard, GuardedDial
+    from chess_engine.bot.player import make_bot
+    from chess_engine.bot.sampling import SamplingSettings
+
+    dial = GuardedDial({"kind": "guarded", "depth": 10, "min": 800, "max": 2000, "points": [
+        {"label": 800, "input": 900, "temperature": 1.0, "min_prob": 0.02, "keep_mistake": 1, "keep_blunder": 1},
+        {"label": 2000, "input": 2300, "temperature": 0.2, "min_prob": 0.05, "keep_mistake": 0, "keep_blunder": 0}]})
+    assert [dial.settings_for(r).input for r in (500, 800, 1400, 2000, 2500)] == [900, 900, 1600, 2300, 2300]
+    assert _dial().settings_for(1600).input == 1600, "without inputs a label is the rating imitated"
+
+    asked = []
+    predictor = small_predictor()
+    predict = predictor.predict
+
+    def spy(board, rating, **kwargs):
+        asked.append((rating, kwargs["opp_ratings"]))
+        return predict(board, rating, **kwargs)
+
+    predictor.predict = spy
+    bot = make_bot(predictor, 1400, SamplingSettings(), Guard(dial, _Judge("none")), seed=1)
+    assert bot.model_rating == 1600 and bot.rating == 1400
+    bot.choose_move(chess.Board())
+    assert asked == [(1600, 1600)]
+    assert make_bot(small_predictor(), 1400, SamplingSettings()).model_rating == 1400

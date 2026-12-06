@@ -97,9 +97,19 @@ class BotPlayer:
         return self.sampling, self.guard, self.judge
 
     @property
+    def model_rating(self) -> int:
+        """The rating the model is told to imitate: the bot's rating, unless a calibrated dial (a Guard) maps that
+        strength to another input."""
+        if isinstance(self.guard, Guard):
+            imitated = self.guard.settings_for(self.rating).input
+            if imitated is not None:
+                return check_rating(imitated)
+        return self.rating
+
+    @property
     def bucket(self) -> str:
         """The rating bucket whose players the bot imitates, e.g. ``1400-1599``."""
-        return rating_label(self.rating, self.predictor.ratings)
+        return rating_label(self.model_rating, self.predictor.ratings)
 
     def describe(self) -> str:
         s = self.sampling
@@ -131,8 +141,9 @@ class BotPlayer:
         legal = list(board.legal_moves)
         if not legal:
             raise ValueError(f"no legal moves in {board.fen()} (the game is over)")
+        imitated = self.model_rating
         prediction = self.predictor.predict(
-            board, self.rating, opp_ratings=opp_rating if opp_rating is not None else self.rating,
+            board, imitated, opp_ratings=opp_rating if opp_rating is not None else imitated,
             clocks=clock, opp_clocks=opp_clock, base_seconds=base_seconds, increment=increment,
         )
         candidates = prediction.moves

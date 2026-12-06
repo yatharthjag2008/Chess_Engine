@@ -90,10 +90,12 @@ def guarded_probabilities(ucis: Sequence[str], probs: np.ndarray, best_cp: int, 
 
 @dataclass(frozen=True)
 class RatingSettings:
-    """How a bot of one rating picks its moves: carefulness and guard, from the fitted dial."""
+    """How a bot of one rating picks its moves: carefulness and guard, from the fitted dial, and ``input``: the
+    rating the model is told to imitate (a calibrated dial's label is a measured strength, which can differ)."""
 
     sampling: SamplingSettings
     guard: GuardSettings
+    input: int | None = None
 
 
 class GuardedDial:
@@ -126,9 +128,12 @@ class GuardedDial:
             x, y = a.get(key, default), b.get(key, default)
             return y if t >= 1 else x if t <= 0 else x + t * (y - x)
 
+        imitated = a.get("input", a["label"]), b.get("input", b["label"])
         return RatingSettings(SamplingSettings(temperature=mix("temperature"), min_prob=mix("min_prob")),
                               GuardSettings(keep_mistake=mix("keep_mistake"), keep_blunder=mix("keep_blunder"),
-                                            depth=self.depth, keep_inaccuracy=mix("keep_inaccuracy")))
+                                            depth=self.depth, keep_inaccuracy=mix("keep_inaccuracy")),
+                              round(imitated[1] if t >= 1 else imitated[0] if t <= 0
+                                    else imitated[0] + t * (imitated[1] - imitated[0])))
 
 
 class GuardJudge:
