@@ -25,7 +25,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from chess_engine.bot.player import BotPlayer
+from chess_engine.bot.player import BotPlayer, make_bot
 from chess_engine.bot.sampling import SamplingSettings
 from chess_engine.config import EloValidationConfig
 from chess_engine.eval.arena import MatchGame, play_match_game
@@ -71,19 +71,23 @@ def make_players(
     stockfish_command: str | Sequence[str] | None,
     sampling: SamplingSettings | None = None,
     ladder: dict[int, SamplingSettings] | None = None,
+    guard=None,
 ) -> dict[str, Player]:
     """One bot per rating (sharing the model, each with its own seed) and one Stockfish per level.
 
     ``ladder`` gives a bot its own sampling by rating (a strength ladder: looser for weaker settings, more careful
     for stronger ones); the others use ``sampling``. With ``stockfish_command`` None, only the bots are created
-    (Stockfish pairings are then skipped).
+    (Stockfish pairings are then skipped). With ``guard`` (chess_engine.bot.guard.Guard) every bot plays as the
+    website's does: the fitted dial's carefulness for its rating and the blunder guard.
     """
     sampling = sampling or SamplingSettings()
     ladder = ladder or {}
     players: dict[str, Player] = {}
     for i, rating in enumerate(sorted(cfg.bot_ratings)):
-        players[bot_key(rating)] = BotAgent(BotPlayer(predictor, rating, ladder.get(rating, sampling),
-                                                      seed=cfg.seed * 1000 + i))
+        seed = cfg.seed * 1000 + i
+        bot = (make_bot(predictor, rating, sampling, guard, seed) if guard is not None
+               else BotPlayer(predictor, rating, ladder.get(rating, sampling), seed=seed))
+        players[bot_key(rating)] = BotAgent(bot)
     if stockfish_command is not None:
         for elo in sorted(cfg.stockfish_elos):
             players[stockfish_key(elo)] = StockfishPlayer(stockfish_command, elo, cfg.stockfish_move_seconds)

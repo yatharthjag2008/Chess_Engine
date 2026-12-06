@@ -169,3 +169,19 @@ def test_parse_ladder() -> None:
         script.parse_ladder(["800:1"])
     with pytest.raises(ValueError, match="two steps"):
         script.parse_ladder(["800:1:0"])
+
+
+def test_a_guard_gives_each_bot_the_fitted_dial_and_the_judge() -> None:
+    import json
+
+    from chess_engine.bot.guard import Guard, GuardedDial
+
+    dial = GuardedDial(json.loads((Path(__file__).resolve().parents[1] / "site" / "data" / "dial.json")
+                                  .read_text(encoding="utf-8")))
+    judge = object()
+    cfg = EloValidationConfig(bot_ratings=[900, 2300], stockfish_elos=[1320])
+    players = make_players(cfg, small_predictor(), None, guard=Guard(dial, judge))
+    for rating in (900, 2300):
+        bot = players[f"bot:{rating}"].bot
+        fitted = dial.settings_for(rating)
+        assert bot.current_settings() == (fitted.sampling, fitted.guard, judge)

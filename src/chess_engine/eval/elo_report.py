@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -85,6 +86,19 @@ def _pct(v: float) -> str:
     return f"{v * 100:.0f}%"
 
 
+def _sampling_line(setup: Mapping[str, Any]) -> str:
+    """How the bots chose their moves: one temperature, a ladder, or the fitted dial with the blunder guard."""
+    if setup.get("guard"):
+        g = setup["guard"]
+        return (f"- Model `{setup['model_path']}`; bots play as on the website: the fitted dial `{g['dial']}` sets each "
+                f"rating's carefulness, and the blunder guard (Stockfish depth {g['depth']}) judges the moves they "
+                "might play, keeping only the fitted share of the chance of inaccuracies, mistakes and blunders.")
+    if setup.get("ladder"):
+        steps = ", ".join(f"{s['rating']}: {s['temperature']:g}/{s['min_prob']:g}" for s in setup["ladder"])
+        return f"- Model `{setup['model_path']}`; each bot's sampling (temperature/minimum probability): {steps}."
+    return f"- Model `{setup['model_path']}`; bots sample with temperature {setup['temperature']:g}."
+
+
 def render_report(analysis: dict[str, Any], setup: dict[str, Any]) -> str:
     """The Markdown report."""
     bots = analysis["bots"]
@@ -129,7 +143,7 @@ def render_report(analysis: dict[str, Any], setup: dict[str, Any]) -> str:
     out += ["", "**How games ended:** " + ", ".join(f"{k} {v}" for k, v in analysis["terminations"].items()), ""]
 
     out += ["## Setup and caveats", "",
-            f"- Model `{setup['model_path']}`; bots sample with temperature {setup['temperature']:g}.",
+            _sampling_line(setup),
             f"- Stockfish {setup.get('stockfish_version', '')} limited with `UCI_LimitStrength` / `UCI_Elo`, "
             f"{setup['stockfish_move_seconds'] * 1000:.0f} ms per move. Its Elo scale was calibrated by the Stockfish "
             "team at longer time controls against engines; it is **not** the Lichess blitz scale the bot was trained "

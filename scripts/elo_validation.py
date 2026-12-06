@@ -10,9 +10,12 @@ Usage:
     python scripts/elo_validation.py --temperature 0.5 --out reports/elo/t05
     python scripts/elo_validation.py --analyze-only
     python scripts/elo_validation.py --ladder 800:1:0.02 1400:0.7:0.04 2300:0.25:0.05 --out reports/elo/ladder
+    python scripts/elo_validation.py --guard --ratings 900 1500 2300 --out reports/elo/guarded
 
 A ladder gives each bot its own sampling, as rating:temperature:min_prob (a strength ladder for the website's dial,
 looser for weaker settings and more careful for stronger ones); it replaces --ratings and --temperature.
+With --guard the bots play as the website's do: the fitted dial (bot.guard_dial, from scripts/fit_guard.py) sets
+each rating's carefulness, and the blunder guard (Stockfish) judges its candidate moves; it replaces --temperature.
 """
 
 from __future__ import annotations
@@ -23,6 +26,7 @@ import sys
 import time
 from pathlib import Path
 
+from chess_engine.bot.guard import guard_from_config
 from chess_engine.bot.player import BotError, sampling_from_config
 from chess_engine.bot.sampling import SamplingSettings
 from chess_engine.config import ConfigError, EloValidationConfig, load_config
@@ -59,6 +63,8 @@ def main(argv: list[str] | None = None, stockfish_command=None) -> int:
     parser.add_argument("--temperature", type=float, default=None)
     parser.add_argument("--ladder", nargs="+", default=None, metavar="RATING:TEMPERATURE:MIN_PROB",
                         help="each bot's own sampling (replaces --ratings and --temperature)")
+    parser.add_argument("--guard", action="store_true",
+                        help="bots with the fitted dial and blunder guard, as on the website (needs Stockfish)")
     parser.add_argument("--self-play", choices=["none", "adjacent", "all"], default=None)
     parser.add_argument("--no-stockfish", action="store_true", help="bots only (relative strengths, no judge)")
     parser.add_argument("--out", default=None, help="output directory (default: reports/elo/<run>_<model>)")
@@ -82,12 +88,20 @@ def main(argv: list[str] | None = None, stockfish_command=None) -> int:
         temperature = e.temperature if e.temperature is not None else base.temperature
         start = time.perf_counter()
         command = None
+        guard = None
+        if args.guard and args.ladder:
+            raise ValueError("--guard sets each rating's sampling itself; leave out --ladder")
         if not args.analyze_only:
             loaded = load_model(model_path)
             if not args.no_stockfish:
                 command = stockfish_command or str(find_stockfish(cfg.stockfish.path))
             sampling = SamplingSettings(temperature, base.top_k, base.top_p, base.min_prob)
-            players = make_players(e, loaded.predictor(), command, sampling, ladder)
+            if args.guard:
+                guard = guard_from_config(cfg.model_copy(update={"bot": cfg.bot.model_copy(update={"guard": True})}),
+                                          log=lambda m: print(m, file=sys.stderr))
+                if guard is None:
+                    raise ValueError("--guard needs the fitted dial and Stockfish")
+            players = make_players(e, loaded.predictor(), command, sampling, ladder, guard)
             pairings = schedule(e)
             total = len([p for p in pairings if p.a in players and p.b in players]) * e.games_per_pairing
             already = len(GameLog(log_path).done())
@@ -109,6 +123,8 @@ def main(argv: list[str] | None = None, stockfish_command=None) -> int:
                     player.close()
                 if judge is not None:
                     judge.close()
+                if guard is not None:
+                    guard.close()
         records = GameLog(log_path).records()
         if not records:
             raise ValueError(f"no games in {log_path}")
@@ -124,6 +140,9 @@ def main(argv: list[str] | None = None, stockfish_command=None) -> int:
              # the run time is only known when the games were played in this session
              "seconds": None if args.analyze_only else time.perf_counter() - start,
              "stockfish_version": "19"}
+    if args.guard:
+        dial = json.loads(Path(cfg.bot.guard_dial).read_text(encoding="utf-8"))
+        setup["guard"] = {"dial": shown_path(Path(cfg.bot.guard_dial)), "depth": dial.get("depth", 10)}
     if ladder:
         setup["ladder"] = [{"rating": r, "temperature": s.temperature, "min_prob": s.min_prob}
                            for r, s in sorted(ladder.items())]
