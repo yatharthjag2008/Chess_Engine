@@ -1,15 +1,16 @@
 """Fit the blunder guard per rating, so the bot makes mistakes and blunders as often as real players of that rating.
 
 Usage:
-    python scripts/fit_guard.py                    # fit on the validation positions, write site/data/dial.json
+    python scripts/fit_guard.py                    # fit on the validation positions -> reports/accuracy/<model>/fitted_dial.json
     python scripts/fit_guard.py --check test       # also report the fitted guard on the test positions
 
 Reads the per-position data of scripts/accuracy_match.py --save (reports/accuracy/<model>/positions_<split>.jsonl.gz):
 for each position, the model's moves and probabilities at the player's rating, Stockfish's value for every move the
 bot might play and for the move the player made. For each rating band it tries the carefulness settings (temperature,
 minimum probability) and the guard's keep_mistake / keep_blunder, and keeps the combination whose expected mistakes
-and blunders per 100 moves come closest to the players' (accuracy breaks ties). The website's dial then offers each
-band's rating with its fitted settings: the bot imitates players of that rating and errs as often as they do.
+and blunders per 100 moves come closest to the players' (accuracy breaks ties): at each band's rating the bot then
+errs as often as its players. scripts/calibrate_dial.py turns these settings into the website's dial, measured in
+games (site/data/dial.json).
 """
 
 from __future__ import annotations
@@ -34,7 +35,6 @@ from chess_engine.review.scoring import CP_CAP, move_accuracy, win_percent  # no
 BASES = [(1.0, 0.02), (0.85, 0.03), (0.7, 0.04), (0.55, 0.05)]     # carefulness tried (all keep moves >= 2%)
 KEEPS = [round(x, 2) for x in np.arange(0, 1.0001, 0.05)]
 DEPTH = 10
-TARGET = ROOT / "site" / "data" / "dial.json"
 
 
 def load_positions(path: Path) -> list[dict]:
@@ -122,7 +122,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--config", default=None)
     parser.add_argument("--data", default=None, help="folder of accuracy_match.py --save (default: reports/accuracy/<model>)")
     parser.add_argument("--check", default=None, choices=["test"], help="also score the fit on these positions")
-    parser.add_argument("--out", default=str(TARGET))
+    parser.add_argument("--out", default=None, help="the fitted dial (default: <data>/fitted_dial.json)")
     args = parser.parse_args(argv)
     cfg = load_config(args.config)
     data = Path(args.data) if args.data else ROOT / "reports" / "accuracy" / Path(cfg.bot.model).parent.name
@@ -159,7 +159,7 @@ def main(argv: list[str] | None = None) -> int:
             "points": [{"input": b["rating"], "label": b["rating"], "temperature": b["temperature"],
                         "min_prob": b["min_prob"], "keep_inaccuracy": b["keep_inaccuracy"], "keep_mistake": b["keep_mistake"],
                         "keep_blunder": b["keep_blunder"], "players": b["players"], "bot": b["bot"]} for b in bands]}
-    out = Path(args.out)
+    out = Path(args.out) if args.out else data / "fitted_dial.json"
     out.write_text(json.dumps(dial, indent=1) + "\n", encoding="utf-8")
     (data / "guard_fit.json").write_text(json.dumps({"bands": bands, "check": check}, indent=1) + "\n",
                                          encoding="utf-8")

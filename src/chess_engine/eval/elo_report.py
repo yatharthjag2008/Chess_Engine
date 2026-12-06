@@ -88,6 +88,10 @@ def _pct(v: float) -> str:
 
 def _sampling_line(setup: Mapping[str, Any]) -> str:
     """How the bots chose their moves: one temperature, a ladder, or the fitted dial with the blunder guard."""
+    if setup.get("path"):
+        return (f"- Model `{setup['model_path']}`; each bot is one position on a strength path (its rating imitated, "
+                "carefulness and blunder guard are in `calibration.md`), from loose sampling without the guard to the "
+                "guard keeping no errors.")
     if setup.get("guard"):
         g = setup["guard"]
         return (f"- Model `{setup['model_path']}`; bots play as on the website: the fitted dial `{g['dial']}` sets each "

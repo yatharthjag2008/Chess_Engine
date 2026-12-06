@@ -1,0 +1,245 @@
+"""Calibrate the website's dial to game strength: a label is how strong the bot plays, measured in games.
+
+The per-move fit (scripts/fit_guard.py -> reports/accuracy/<model>/fitted_dial.json) makes the bot err as often as
+real players of each rating, but in games against Stockfish its settings 1200-1800 played alike, and so did 2100
+and 2300 (reports/elo/<model>_guarded). This script measures the bot along a strength path and builds a dial whose
+steps are measured Elo steps:
+
+- **The path.** The fitted settings from 900 to 2300 (a position there is the rating imitated), extended below with
+  looser sampling and no guard (positions 500 and 700, imitating 900 players) and above with stricter sampling and a
+  tighter guard (2500-2900, imitating 2300 players), so the dial can reach strengths the fitted settings do not.
+- **The games.** Each new path bot plays Stockfish levels near its strength and its neighbours on the path; the
+  guarded run's games at 900-2300 are reused. All of it goes on Stockfish's Elo scale (elo_validation's analysis).
+- **The dial.** The measured strengths are made non-decreasing (isotonic regression), the fitted 1500 setting keeps
+  the label 1500, and every other label is 1500 plus the measured Elo difference (chess_engine.eval.dial). A label
+  plays at the lowest path position that measured that strength; only measured strengths are offered.
+
+So the rating imitated is no longer always the label: a strong label may imitate 2300 players with a tight guard, a
+weak one 900 players with loose sampling. The anchor is an assumption: the measurements are differences on
+Stockfish's scale, not Lichess ratings.
+
+Usage:
+    python scripts/calibrate_dial.py                   # play the games (resumable), then write the dial and report
+    python scripts/calibrate_dial.py --analyze-only    # only the dial and report, from the logged games
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+
+from chess_engine.bot.guard import GuardedDial, GuardJudge, GuardSettings  # noqa: E402
+from chess_engine.bot.player import BotPlayer  # noqa: E402
+from chess_engine.config import load_config  # noqa: E402
+from chess_engine.eval.dial import DialCalibration, calibrate  # noqa: E402
+from chess_engine.eval.elo_report import CHARTS, plot_dial, plot_scores, render_report  # noqa: E402
+from chess_engine.eval.elo_validation import (  # noqa: E402
+    GameLog,
+    Pairing,
+    analyze,
+    bot_key,
+    run_matches,
+    stockfish_key,
+)
+from chess_engine.eval.evaluate import model_name, shown_path  # noqa: E402
+from chess_engine.eval.players import BotAgent, Judge, StockfishPlayer  # noqa: E402
+from chess_engine.training.run_log import json_safe  # noqa: E402
+
+ANCHOR = 1500
+KEYS = ("temperature", "min_prob", "keep_inaccuracy", "keep_mistake", "keep_blunder")
+# Beyond the fitted settings: position, rating imitated, temperature, minimum probability, keep inaccuracies /
+# mistakes / blunders. Below: looser than the fitted 900 and no guard (700 is the earlier ladder's 800 step, which
+# measured about 290 Elo under the guarded 900). Above: ever more careful, with the guard keeping no errors.
+BELOW = [(500, 900, 1.5, 0.0, (1.0, 1.0, 1.0)),
+         (700, 900, 1.0, 0.02, (1.0, 1.0, 1.0))]
+ABOVE = [(2500, 2300, 0.35, 0.05, (0.1, 0.02, 0.0)),
+         (2700, 2300, 0.15, 0.03, (0.0, 0.0, 0.0)),
+         (2900, 2300, 0.05, 0.01, (0.0, 0.0, 0.0))]
+MEASURED = (900, 1200, 1500, 1800, 2100, 2300)          # the fitted settings the guarded run played
+NEW_STOCKFISH = {500: [1320], 700: [1320], 2500: [1600, 1900, 2200, 2500], 2700: [1600, 1900, 2200, 2500],
+                 2900: [1600, 1900, 2200, 2500]}
+
+
+def build_path(fitted: dict) -> GuardedDial:
+    """The strength path as a dial keyed by position: the fitted settings between the extensions."""
+    def node(position, imitated, temperature, min_prob, keeps):
+        return {"label": position, "input": imitated, "temperature": temperature, "min_prob": min_prob,
+                "keep_inaccuracy": keeps[0], "keep_mistake": keeps[1], "keep_blunder": keeps[2]}
+
+    points = [node(*row) for row in BELOW]
+    points += [{"label": p["label"], "input": p.get("input", p["label"]), **{k: p[k] for k in KEYS}}
+               for p in sorted(fitted["points"], key=lambda p: p["label"])]
+    points += [node(*row) for row in ABOVE]
+    return GuardedDial({"kind": "guarded", "depth": fitted.get("depth", 10), "min": points[0]["label"],
+                        "max": points[-1]["label"], "points": points})
+
+
+def positions() -> list[int]:
+    return sorted({row[0] for row in BELOW} | set(MEASURED) | {row[0] for row in ABOVE})
+
+
+def new_pairings() -> list[Pairing]:
+    """The games still to play: the new path bots against Stockfish, and every neighbour pair not yet played."""
+    out = [Pairing(bot_key(x), stockfish_key(e)) for x, levels in NEW_STOCKFISH.items() for e in levels]
+    path = positions()
+    out += [Pairing(bot_key(a), bot_key(b)) for a, b in zip(path, path[1:]) if not (a in MEASURED and b in MEASURED)]
+    return out
+
+
+def path_settings(path: GuardedDial, position: int) -> dict:
+    s = path.settings_for(position)
+    return {"input": s.input, "temperature": round(s.sampling.temperature, 4), "min_prob": round(s.sampling.min_prob, 4),
+            "keep_inaccuracy": round(s.guard.keep_inaccuracy, 4), "keep_mistake": round(s.guard.keep_mistake, 4),
+            "keep_blunder": round(s.guard.keep_blunder, 4)}
+
+
+def calibrated_dial(calibration: DialCalibration, path: GuardedDial, step: int = 50, spacing: int = 100,
+                    lowest: int = 800, highest: int = 2400) -> dict:
+    """The website's dial: labels every ``spacing`` points over the measured range (within lowest-highest), each
+    with the settings of the lowest path position that plays at that strength."""
+    low, high = calibration.range(step)
+    low, high = max(low, lowest), min(high, highest)
+    if high <= low:
+        raise ValueError(f"the measured strengths span too little for a dial ({low}-{high})")
+    labels = [low] + [x for x in range((low // spacing + 1) * spacing, high, spacing)] + [high]
+    points = []
+    for label in labels:
+        position = calibration.input_for(label)
+        points.append({"label": label, "path": position, **path_settings(path, position)})
+    return {"source": "game strength along a path (scripts/calibrate_dial.py)", "kind": "guarded",
+            "depth": path.depth, "step": step, "anchor": calibration.anchor, "min": low, "max": high, "points": points}
+
+
+def render_calibration(calibration: DialCalibration, path: GuardedDial, dial: dict, setup: dict) -> str:
+    out = ["# The dial calibrated to game strength", "",
+           f"The bot along a strength path, measured in games on Stockfish's Elo scale ({setup['games']} games: "
+           f"{setup['new_games']} new, the rest from `{setup['reused']}`). The fitted {ANCHOR} setting keeps the label "
+           f"{ANCHOR}; every other label is {ANCHOR} plus the measured Elo difference, after making the "
+           "measurements non-decreasing. See `report.md` for every pairing.", "",
+           "## The path", "",
+           "| position | imitates | temperature / min | keeps inaccuracy / mistake / blunder | measured (95%) | "
+           "smoothed | label |",
+           "|---:|---:|---|---|---:|---:|---:|"]
+    for p in calibration.points:
+        s = path_settings(path, p.input)
+        out.append(f"| {p.input} | {s['input']} | {s['temperature']:g} / {s['min_prob']:g} | "
+                   f"{s['keep_inaccuracy']:g} / {s['keep_mistake']:g} / {s['keep_blunder']:g} | "
+                   f"{p.measured:.0f} ({p.low:.0f} to {p.high:.0f}) | {p.fitted:.0f} | {p.label:.0f} |")
+    out += ["", f"## The dial: {dial['min']}-{dial['max']}", "",
+            "| label | path position | imitates | temperature / min | keeps inaccuracy / mistake / blunder |",
+            "|---:|---:|---:|---|---|"]
+    for p in dial["points"]:
+        out.append(f"| {p['label']} | {p['path']} | {p['input']} | {p['temperature']:g} / {p['min_prob']:g} | "
+                   f"{p['keep_inaccuracy']:g} / {p['keep_mistake']:g} / {p['keep_blunder']:g} |")
+    out += ["", "## Caveats", "",
+            f"- The labels are Elo differences from the anchor ({ANCHOR}), measured against Stockfish at "
+            f"{setup['stockfish_move_seconds'] * 1000:.0f} ms a move with its UCI_Elo levels taken at face value; "
+            "the anchor itself is an assumption, not a Lichess measurement.",
+            "- Off the fitted settings (below 900 and above 2300 on the path) the bot no longer errs as often as "
+            "real players of the rating it imitates: below, more often (loose sampling, no guard); above, less often "
+            "(the guard keeps no errors). That is how it reaches strengths the imitation alone does not.",
+            "- Each measurement has an interval of roughly +-100 Elo (20 games a pairing), so neighbouring labels "
+            "are not reliably different; the smoothing never lets a higher label play weaker.", ""]
+    return "\n".join(out)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--config", default=None)
+    parser.add_argument("--fitted", default=None,
+                        help="the per-move fitted dial (default: reports/accuracy/<model>/fitted_dial.json)")
+    parser.add_argument("--reuse", default=None,
+                        help="games already played by the fitted settings (default: reports/elo/<model>_guarded)")
+    parser.add_argument("--out", default=None, help="report folder (default: reports/elo/<model>_calibration)")
+    parser.add_argument("--dial", default=str(ROOT / "site" / "data" / "dial.json"))
+    parser.add_argument("--games", type=int, default=None, help="games per pairing (default: the config's)")
+    parser.add_argument("--analyze-only", action="store_true")
+    parser.add_argument("--bootstrap", type=int, default=200)
+    args = parser.parse_args(argv)
+
+    cfg = load_config(args.config)
+    e = cfg.elo_validation
+    name = model_name(cfg.bot.model)
+    fitted_path = Path(args.fitted) if args.fitted else ROOT / "reports" / "accuracy" / cfg.bot.model.parent.name / "fitted_dial.json"
+    reuse = Path(args.reuse) if args.reuse else cfg.paths.reports_dir / "elo" / f"{name}_guarded"
+    out = Path(args.out) if args.out else cfg.paths.reports_dir / "elo" / f"{name}_calibration"
+    out.mkdir(parents=True, exist_ok=True)
+    path = build_path(json.loads(fitted_path.read_text(encoding="utf-8")))
+    log_path = out / "games.jsonl"
+    games = args.games or e.games_per_pairing
+    start = time.perf_counter()
+
+    if not args.analyze_only:
+        from chess_engine.model.inference import load_model
+        from chess_engine.review.engine import StockfishAnalyzer
+        from chess_engine.stockfish import find_stockfish
+
+        command = str(find_stockfish(cfg.stockfish.path))
+        predictor = load_model(cfg.bot.model).predictor()
+        judge = GuardJudge(StockfishAnalyzer(command, depth=path.depth, multipv=1, threads=cfg.stockfish.threads,
+                                             hash_mb=cfg.stockfish.hash_mb))
+        players = {}
+        for x in positions():
+            s = path.settings_for(x)
+            players[bot_key(x)] = BotAgent(BotPlayer(predictor, s.input, s.sampling, seed=7000 + x,
+                                                     guard=s.guard, judge=judge), name=f"bot path {x}")
+        for elo in sorted({lvl for levels in NEW_STOCKFISH.values() for lvl in levels}):
+            players[stockfish_key(elo)] = StockfishPlayer(command, elo, e.stockfish_move_seconds)
+        pairings = new_pairings()
+        print(f"{len(pairings) * games} games planned, {len(GameLog(log_path).done())} already played; "
+              f"logging to {log_path}", flush=True)
+
+        def progress(pairing, index, game) -> None:
+            print(f"[{time.perf_counter() - start:6.0f}s] {pairing.key:<24} #{index:<3} {game.result:<7} "
+                  f"{game.plies:>3} plies  {game.termination}", flush=True)
+
+        adjudicator = Judge(command, e.judge_nodes)
+        try:
+            run_matches(pairings, players, adjudicator, log_path, games, e.max_plies, e.adjudicate_cp,
+                        e.adjudicate_plies, progress)
+        except KeyboardInterrupt:
+            print("\nstopped; run the same command again to continue", file=sys.stderr)
+            return 130
+        finally:
+            for player in players.values():
+                player.close()
+            adjudicator.close()
+            judge.close()
+
+    reused = GameLog(reuse / "games.jsonl").records()
+    new = GameLog(log_path).records()
+    if not reused or not new:
+        print(f"error: need the reused games ({reuse}) and new ones ({log_path})", file=sys.stderr)
+        return 1
+    analysis = analyze(reused + new, bootstrap=args.bootstrap, seed=e.seed)
+    calibration = calibrate(analysis["bots"], anchor=ANCHOR)
+    dial = calibrated_dial(calibration, path)
+    setup = {"model_name": name, "model_path": shown_path(cfg.bot.model), "temperature": None,
+             "stockfish_move_seconds": e.stockfish_move_seconds, "judge_nodes": e.judge_nodes,
+             "adjudicate_cp": e.adjudicate_cp, "adjudicate_plies": e.adjudicate_plies, "max_plies": e.max_plies,
+             "bootstrap": args.bootstrap, "self_play": "path neighbours", "stockfish_version": "19",
+             "seconds": None if args.analyze_only else time.perf_counter() - start,
+             "path": [{"position": x, **path_settings(path, x)} for x in positions()],
+             "games": len(reused) + len(new), "new_games": len(new), "reused": shown_path(reuse)}
+    plot_dial(analysis, out / CHARTS["dial"])
+    plot_scores(analysis, out / CHARTS["scores"])
+    (out / "results.json").write_text(json.dumps(json_safe({"setup": setup, **analysis,
+                                                            "calibration": calibration.to_dict()}), indent=1) + "\n",
+                                      encoding="utf-8")
+    (out / "report.md").write_text(render_report(analysis, setup), encoding="utf-8")
+    (out / "calibration.md").write_text(render_calibration(calibration, path, dial, setup), encoding="utf-8")
+    Path(args.dial).write_text(json.dumps(dial, indent=1) + "\n", encoding="utf-8")
+    for p in calibration.points:
+        print(f"path {p.input:>5}: measured {p.measured:6.0f} ({p.low:.0f} to {p.high:.0f}) -> label {p.label:.0f}")
+    print(f"dial {dial['min']}-{dial['max']} -> {args.dial}; report: {out / 'calibration.md'}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
