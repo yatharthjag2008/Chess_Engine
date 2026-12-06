@@ -1432,3 +1432,44 @@ export (4) and a real reload.
     Hikaru's ten games now read "2800 or more ... (5 games left out where the opponent's rating did not fit the
     moves)", with the 578 game flagged.
 
+## The bot's blunders, and a dial matched to real players (2026-12-05)
+
+Players on Reddit reported the bot hanging pieces at every setting: a fork on move 5 at the top setting, the
+Stafford trap in 12 moves, a 1200 bot losing its queen. Four steps, each measured:
+
+1. **Why it blundered** (`scripts/sampling_study.py`, `reports/sampling/`). The bot sampled at temperature 1: on
+   100,000 held-out positions it played a move the model itself gives under 5% on 22.0% of moves (about 9 a game),
+   and matched the real player's move only 28.0% of the time. In the two Reddit games it played the model's
+   favourite 10 of 25 and 9 of 12 times; 8 of its moves were under 10%. Temperature 0.5 with a 5% minimum: 37.7%
+   match, no picks under 5%, still not the favourite 31% of the time. That became the default everywhere.
+2. **Careful sampling flattened the dial** (`reports/elo/laptop_64x6_best_model_t05_min5`): every setting from 800
+   to 2300 then measured 1018-1145 on Stockfish's scale (rank correlation 0.09): the ratings had differed mostly
+   through loose sampling. A **strength ladder** (`elo_validation.py --ladder`, `reports/elo/..._ladder`), loose at
+   the bottom and careful at the top, restored the order (rank correlation 1.00, 791 to 1143).
+3. **Per move, the model errs more than the players it imitates** (`scripts/accuracy_match.py`,
+   `reports/accuracy/`). On the same positions (800 per rating band, Stockfish depth 10), even always playing its
+   favourite it blundered 9.1 times per 100 moves imitating 2200+ players, who blunder 1.4 times; accuracy 81-86%
+   against the players' 86.5-90.6%. No sampling setting can make it better than its favourite move.
+4. **A blunder guard, fitted per rating** (`chess_engine/bot/guard.py`, `site/js/guard.js`, `scripts/fit_guard.py`).
+   Before each move Stockfish judges every move the bot might play (one search for the best value, one limited to
+   those moves); an inaccuracy, mistake or blunder keeps only a fitted share of its chance. Fitted on 6,400
+   validation positions so the bot's inaccuracies, mistakes and blunders per 100 moves and its accuracy match the
+   players' of each band:
+
+   | rated | players: accuracy / blunders per 100 | bot with the guard | bot without |
+   |---|---|---|---|
+   | 800-999 | 86.4% / 4.5 | 86.5% / 4.5 | 84.6% / 6.1 |
+   | 1400-1599 | 87.1% / 3.6 | 86.6% / 3.6 | 83.0% / 7.8 |
+   | 1800-1999 | 88.6% / 1.8 | 88.2% / 1.8 | 81.5% / 8.0 |
+   | 2200+ | 90.2% / 1.4 | 88.6% / 1.1 | 79.7% / 9.4 |
+
+   On 3,200 test positions it never saw: 87.7% accuracy across bands against the players' 87.8%, and 2.6 blunders
+   per 100 moves against 3.3 (each band's numbers are noisy at 400 positions). The remaining gap is small slips
+   below the inaccuracy line at the top ratings (about 1.5 accuracy points at 2200+).
+
+The website's dial (`site/data/dial.json`, from `fit_guard.py`) now runs 900-2300, and a strength is simply the
+rating the bot imitates and is matched to; Stockfish (already used for hints and reviews) runs in the browser for
+the check, skipped if it cannot start or the bot is in time trouble. The local app and the Lichess bot use the
+careful default sampling (temperature 0.5, 5% minimum) without the guard; `BotPlayer` takes a guard and a judge
+(a `StockfishAnalyzer`) for those that want it. Not yet measured: the guarded bot's strength against Stockfish.
+
