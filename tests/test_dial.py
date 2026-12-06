@@ -66,17 +66,28 @@ def test_the_ladder_dial_builds_from_the_ladder_run(tmp_path) -> None:
     assert 600 < built["anchor_strength"] < 900
 
 
-def test_the_committed_dial_is_matched_to_real_players() -> None:
-    """site/data/dial.json comes from scripts/fit_guard.py: a label is the rating imitated, with its guard."""
+def test_the_committed_dial_is_calibrated_to_game_strength() -> None:
+    """site/data/dial.json comes from scripts/calibrate_dial.py: labels are measured strength, anchored at 1500, and
+    each label plays with the settings of its position on the strength path."""
+    import importlib.util
+
+    from chess_engine.eval.dial import calibrate
+
     dial = json.loads((ROOT / "site" / "data" / "dial.json").read_text(encoding="utf-8"))
-    assert dial["kind"] == "guarded" and (dial["min"], dial["max"]) == (900, 2300)
+    assert dial["kind"] == "guarded" and dial["anchor"] == 1500 and (dial["min"], dial["max"]) == (800, 2400)
     points = dial["points"]
-    assert all(p["label"] == p["input"] for p in points)
-    assert points[-1]["keep_blunder"] <= points[0]["keep_blunder"], "strong players blunder less"
-    for p in points:
-        assert abs(p["bot"]["blunders"] - p["players"]["blunders"]) < 0.6, p
-        assert abs(p["bot"]["mistakes"] - p["players"]["mistakes"]) < 0.6, p
-        assert abs(p["bot"]["accuracy"] - p["players"]["accuracy"]) < 2.0, p
+    labels, paths = [p["label"] for p in points], [p["path"] for p in points]
+    assert labels == sorted(labels) and paths == sorted(paths)
+    assert next(p for p in points if p["label"] == 1500)["input"] == 1500
+    assert points[0]["keep_blunder"] == 1 and points[-1]["keep_blunder"] == 0
+
+    spec = importlib.util.spec_from_file_location("calibrate_dial", ROOT / "scripts" / "calibrate_dial.py")
+    script = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(script)
+    fitted = json.loads((ROOT / "reports" / "accuracy" / "laptop_64x6" / "fitted_dial.json").read_text(encoding="utf-8"))
+    results = json.loads((ROOT / "reports" / "elo" / "laptop_64x6_best_model_calibration" / "results.json")
+                         .read_text(encoding="utf-8"))
+    assert script.calibrated_dial(calibrate(results["bots"], anchor=1500), script.build_path(fitted)) == dial,         "rebuilt from the logged measurements, the dial is the same"
 
 
 def test_a_ladder_sets_carefulness_with_strength_on_the_plain_dials_scale() -> None:

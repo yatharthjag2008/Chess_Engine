@@ -1032,21 +1032,28 @@ test("styles: the Style choice appears when the site has some, and the bot plays
   assert($("style-field").hidden);
 });
 
-test("the dial matched to real players: strength = the rating imitated, with a blunder guard tighter as it rises", async () => {
+test("the dial calibrated to game strength: labels are measured strength, imitating and guarding as the path says", async () => {
   site.ui.random = () => 0.5;
   site.setDial(DIAL);
   const [low, high] = [DIAL.min, DIAL.max];
   equal([$("rating").min, $("rating").max], [String(low), String(high)]);
-  assert(site.ui.dial.guarded && site.ui.dial.ladder, "a guarded dial");
+  assert(site.ui.dial.guarded && site.ui.dial.ladder && site.ui.dial.strength, "a guarded dial calibrated to strength");
   $("rating").value = "1500";
   $("rating").dispatchEvent(new Event("input"));
-  assert($("dial-note").textContent.startsWith("Matched to real players: at 1500 the bot imitates players rated about 1500"),
-         $("dial-note").textContent);
+  const note = () => $("dial-note").textContent;
+  assert(note().startsWith("Measured in games: 100 points on this dial are 100 Elo of strength"), note());
+  assert(note().includes("At 1500 it imitates players rated about 1500, and a quick Stockfish check"), note());
+  $("rating").value = String(low);
+  $("rating").dispatchEvent(new Event("input"));
+  assert(note().includes("with no blunder check"), note());
+  $("rating").value = String(high);
+  $("rating").dispatchEvent(new Event("input"));
+  assert(note().includes("imitates players rated about 2300, with a stricter Stockfish check"), note());
   const lowest = site.samplingFor(low);
   const highest = site.samplingFor(high);
   assert(highest.keepBlunder <= lowest.keepBlunder && highest.keepMistake <= lowest.keepMistake,
          `stronger keeps fewer errors: ${JSON.stringify([lowest, highest])}`);
-  equal(site.modelRating(1700), 1700, "it imitates the players it is matched to");
+  equal([site.modelRating(1500), site.modelRating(high)], [1500, 2300], "the anchor imitates 1500, the top 2300");
   const model = site.ui.model;
   const predict = model.predict.bind(model);
   const asked = [];
@@ -1059,7 +1066,7 @@ test("the dial matched to real players: strength = the rating imitated, with a b
     model.predict = predict;
     site.ui.judgeMoves = () => { throw new Error("tests do not start Stockfish"); };
   }
-  equal(asked, [high]);
+  equal(asked, [2300]);
   equal($("top-name").textContent, `Bot ${high}`);
   await site.newGame({ rating: 3000, color: "white" });
   equal(site.ui.rating, high, "only strengths the bot was matched for");
