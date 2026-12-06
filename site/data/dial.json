@@ -1,71 +1,195 @@
 {
- "source": "laptop_64x6_best_model_ladder",
- "scale_from": "laptop_64x6_best_model",
- "anchor": 1500,
+ "source": "accuracy match (scripts/fit_guard.py)",
+ "kind": "guarded",
+ "depth": 10,
  "step": 50,
- "min": 1600,
- "max": 1900,
+ "anchor": null,
+ "min": 900,
+ "max": 2300,
  "points": [
   {
-   "input": 800,
-   "measured": 791.3420503817316,
-   "low": 603.7460790386433,
-   "high": 925.6270359805986,
-   "fitted": 791.3420503817316,
-   "label": 1564.7860503817315,
-   "temperature": 1.0,
-   "min_prob": 0.02
+   "input": 900,
+   "label": 900,
+   "temperature": 0.55,
+   "min_prob": 0.05,
+   "keep_inaccuracy": 1.0,
+   "keep_mistake": 0.25,
+   "keep_blunder": 0.4,
+   "players": {
+    "accuracy": 86.42,
+    "cp_loss": 92.2,
+    "inaccuracies": 6.75,
+    "mistakes": 2.12,
+    "blunders": 4.5
+   },
+   "bot": {
+    "accuracy": 86.53,
+    "cp_loss": 100.7,
+    "inaccuracies": 6.7,
+    "mistakes": 2.17,
+    "blunders": 4.51
+   }
   },
   {
    "input": 1100,
-   "measured": 978.8056824041201,
-   "low": 847.1337088645097,
-   "high": 1083.1563775793913,
-   "fitted": 978.8056824041201,
-   "label": 1752.24968240412,
-   "temperature": 0.85,
-   "min_prob": 0.03
+   "label": 1100,
+   "temperature": 1.0,
+   "min_prob": 0.02,
+   "keep_inaccuracy": 0.75,
+   "keep_mistake": 0.25,
+   "keep_blunder": 0.15,
+   "players": {
+    "accuracy": 86.57,
+    "cp_loss": 82.6,
+    "inaccuracies": 8.0,
+    "mistakes": 2.0,
+    "blunders": 3.12
+   },
+   "bot": {
+    "accuracy": 86.36,
+    "cp_loss": 89.1,
+    "inaccuracies": 7.9,
+    "mistakes": 1.96,
+    "blunders": 2.98
+   }
   },
   {
-   "input": 1400,
-   "measured": 1009.3088872663101,
-   "low": 883.6329211866419,
-   "high": 1120.4323329442127,
-   "fitted": 1009.3088872663101,
-   "label": 1782.7528872663102,
+   "input": 1300,
+   "label": 1300,
+   "temperature": 0.55,
+   "min_prob": 0.05,
+   "keep_inaccuracy": 0.55,
+   "keep_mistake": 0.4,
+   "keep_blunder": 0.15,
+   "players": {
+    "accuracy": 87.66,
+    "cp_loss": 73.8,
+    "inaccuracies": 6.38,
+    "mistakes": 1.88,
+    "blunders": 3.38
+   },
+   "bot": {
+    "accuracy": 87.57,
+    "cp_loss": 79.8,
+    "inaccuracies": 6.22,
+    "mistakes": 1.84,
+    "blunders": 3.3
+   }
+  },
+  {
+   "input": 1500,
+   "label": 1500,
    "temperature": 0.7,
-   "min_prob": 0.04
+   "min_prob": 0.04,
+   "keep_inaccuracy": 0.65,
+   "keep_mistake": 0.45,
+   "keep_blunder": 0.15,
+   "players": {
+    "accuracy": 87.14,
+    "cp_loss": 77.6,
+    "inaccuracies": 6.62,
+    "mistakes": 2.88,
+    "blunders": 3.62
+   },
+   "bot": {
+    "accuracy": 86.58,
+    "cp_loss": 90.7,
+    "inaccuracies": 6.56,
+    "mistakes": 2.86,
+    "blunders": 3.56
+   }
   },
   {
    "input": 1700,
-   "measured": 1092.7982846735708,
-   "low": 972.9171742271342,
-   "high": 1184.7342350299068,
-   "fitted": 1092.7982846735708,
-   "label": 1866.2422846735708,
+   "label": 1700,
    "temperature": 0.55,
-   "min_prob": 0.05
+   "min_prob": 0.05,
+   "keep_inaccuracy": 0.55,
+   "keep_mistake": 0.2,
+   "keep_blunder": 0.05,
+   "players": {
+    "accuracy": 88.18,
+    "cp_loss": 66.3,
+    "inaccuracies": 5.88,
+    "mistakes": 2.75,
+    "blunders": 2.38
+   },
+   "bot": {
+    "accuracy": 87.92,
+    "cp_loss": 73.6,
+    "inaccuracies": 5.77,
+    "mistakes": 2.62,
+    "blunders": 2.35
+   }
   },
   {
-   "input": 2000,
-   "measured": 1117.3116248480464,
-   "low": 1001.1529114608788,
-   "high": 1204.061736793047,
-   "fitted": 1117.3116248480464,
-   "label": 1890.7556248480464,
-   "temperature": 0.4,
-   "min_prob": 0.05
+   "input": 1900,
+   "label": 1900,
+   "temperature": 0.7,
+   "min_prob": 0.04,
+   "keep_inaccuracy": 0.3,
+   "keep_mistake": 0.25,
+   "keep_blunder": 0.05,
+   "players": {
+    "accuracy": 88.61,
+    "cp_loss": 57.3,
+    "inaccuracies": 5.62,
+    "mistakes": 2.62,
+    "blunders": 1.75
+   },
+   "bot": {
+    "accuracy": 88.15,
+    "cp_loss": 65.0,
+    "inaccuracies": 5.63,
+    "mistakes": 2.59,
+    "blunders": 1.81
+   }
+  },
+  {
+   "input": 2100,
+   "label": 2100,
+   "temperature": 0.55,
+   "min_prob": 0.05,
+   "keep_inaccuracy": 0.15,
+   "keep_mistake": 0.05,
+   "keep_blunder": 0.0,
+   "players": {
+    "accuracy": 89.43,
+    "cp_loss": 51.5,
+    "inaccuracies": 5.88,
+    "mistakes": 2.12,
+    "blunders": 1.0
+   },
+   "bot": {
+    "accuracy": 88.6,
+    "cp_loss": 61.8,
+    "inaccuracies": 5.63,
+    "mistakes": 1.97,
+    "blunders": 1.0
+   }
   },
   {
    "input": 2300,
-   "measured": 1142.5145620672256,
-   "low": 1041.701060410741,
-   "high": 1228.8523038645278,
-   "fitted": 1142.5145620672256,
-   "label": 1915.9585620672256,
-   "temperature": 0.25,
-   "min_prob": 0.05
+   "label": 2300,
+   "temperature": 0.55,
+   "min_prob": 0.05,
+   "keep_inaccuracy": 0.2,
+   "keep_mistake": 0.05,
+   "keep_blunder": 0.0,
+   "players": {
+    "accuracy": 90.18,
+    "cp_loss": 49.8,
+    "inaccuracies": 6.62,
+    "mistakes": 1.5,
+    "blunders": 1.38
+   },
+   "bot": {
+    "accuracy": 88.55,
+    "cp_loss": 59.9,
+    "inaccuracies": 6.39,
+    "mistakes": 1.61,
+    "blunders": 1.12
+   }
   }
- ],
- "anchor_strength": 726.556
+ ]
 }

@@ -1,0 +1,454 @@
+{
+ "bands": [
+  {
+   "band": 0,
+   "label": "800-999",
+   "rating": 900,
+   "temperature": 0.55,
+   "min_prob": 0.05,
+   "keep_inaccuracy": 1.0,
+   "keep_mistake": 0.25,
+   "keep_blunder": 0.4,
+   "players": {
+    "accuracy": 86.42,
+    "cp_loss": 92.2,
+    "inaccuracies": 6.75,
+    "mistakes": 2.12,
+    "blunders": 4.5
+   },
+   "bot": {
+    "accuracy": 86.53,
+    "cp_loss": 100.7,
+    "inaccuracies": 6.7,
+    "mistakes": 2.17,
+    "blunders": 4.51
+   },
+   "bot_without_guard": {
+    "accuracy": 84.64,
+    "cp_loss": 117.6,
+    "inaccuracies": 6.12,
+    "mistakes": 3.58,
+    "blunders": 6.07
+   }
+  },
+  {
+   "band": 1,
+   "label": "1000-1199",
+   "rating": 1100,
+   "temperature": 1.0,
+   "min_prob": 0.02,
+   "keep_inaccuracy": 0.75,
+   "keep_mistake": 0.25,
+   "keep_blunder": 0.15,
+   "players": {
+    "accuracy": 86.57,
+    "cp_loss": 82.6,
+    "inaccuracies": 8.0,
+    "mistakes": 2.0,
+    "blunders": 3.12
+   },
+   "bot": {
+    "accuracy": 86.36,
+    "cp_loss": 89.1,
+    "inaccuracies": 7.9,
+    "mistakes": 1.96,
+    "blunders": 2.98
+   },
+   "bot_without_guard": {
+    "accuracy": 81.45,
+    "cp_loss": 132.2,
+    "inaccuracies": 8.06,
+    "mistakes": 3.75,
+    "blunders": 7.81
+   }
+  },
+  {
+   "band": 2,
+   "label": "1200-1399",
+   "rating": 1300,
+   "temperature": 0.55,
+   "min_prob": 0.05,
+   "keep_inaccuracy": 0.55,
+   "keep_mistake": 0.4,
+   "keep_blunder": 0.15,
+   "players": {
+    "accuracy": 87.66,
+    "cp_loss": 73.8,
+    "inaccuracies": 6.38,
+    "mistakes": 1.88,
+    "blunders": 3.38
+   },
+   "bot": {
+    "accuracy": 87.57,
+    "cp_loss": 79.8,
+    "inaccuracies": 6.22,
+    "mistakes": 1.84,
+    "blunders": 3.3
+   },
+   "bot_without_guard": {
+    "accuracy": 84.36,
+    "cp_loss": 106.8,
+    "inaccuracies": 7.23,
+    "mistakes": 2.56,
+    "blunders": 6.29
+   }
+  },
+  {
+   "band": 3,
+   "label": "1400-1599",
+   "rating": 1500,
+   "temperature": 0.7,
+   "min_prob": 0.04,
+   "keep_inaccuracy": 0.65,
+   "keep_mistake": 0.45,
+   "keep_blunder": 0.15,
+   "players": {
+    "accuracy": 87.14,
+    "cp_loss": 77.6,
+    "inaccuracies": 6.62,
+    "mistakes": 2.88,
+    "blunders": 3.62
+   },
+   "bot": {
+    "accuracy": 86.58,
+    "cp_loss": 90.7,
+    "inaccuracies": 6.56,
+    "mistakes": 2.86,
+    "blunders": 3.56
+   },
+   "bot_without_guard": {
+    "accuracy": 82.2,
+    "cp_loss": 132.7,
+    "inaccuracies": 6.99,
+    "mistakes": 3.46,
+    "blunders": 8.32
+   }
+  },
+  {
+   "band": 4,
+   "label": "1600-1799",
+   "rating": 1700,
+   "temperature": 0.55,
+   "min_prob": 0.05,
+   "keep_inaccuracy": 0.55,
+   "keep_mistake": 0.2,
+   "keep_blunder": 0.05,
+   "players": {
+    "accuracy": 88.18,
+    "cp_loss": 66.3,
+    "inaccuracies": 5.88,
+    "mistakes": 2.75,
+    "blunders": 2.38
+   },
+   "bot": {
+    "accuracy": 87.92,
+    "cp_loss": 73.6,
+    "inaccuracies": 5.77,
+    "mistakes": 2.62,
+    "blunders": 2.35
+   },
+   "bot_without_guard": {
+    "accuracy": 82.04,
+    "cp_loss": 126.1,
+    "inaccuracies": 6.24,
+    "mistakes": 3.73,
+    "blunders": 8.66
+   }
+  },
+  {
+   "band": 5,
+   "label": "1800-1999",
+   "rating": 1900,
+   "temperature": 0.7,
+   "min_prob": 0.04,
+   "keep_inaccuracy": 0.3,
+   "keep_mistake": 0.25,
+   "keep_blunder": 0.05,
+   "players": {
+    "accuracy": 88.61,
+    "cp_loss": 57.3,
+    "inaccuracies": 5.62,
+    "mistakes": 2.62,
+    "blunders": 1.75
+   },
+   "bot": {
+    "accuracy": 88.15,
+    "cp_loss": 65.0,
+    "inaccuracies": 5.63,
+    "mistakes": 2.59,
+    "blunders": 1.81
+   },
+   "bot_without_guard": {
+    "accuracy": 81.46,
+    "cp_loss": 119.7,
+    "inaccuracies": 8.86,
+    "mistakes": 3.74,
+    "blunders": 7.99
+   }
+  },
+  {
+   "band": 6,
+   "label": "2000-2199",
+   "rating": 2100,
+   "temperature": 0.55,
+   "min_prob": 0.05,
+   "keep_inaccuracy": 0.15,
+   "keep_mistake": 0.05,
+   "keep_blunder": 0.0,
+   "players": {
+    "accuracy": 89.43,
+    "cp_loss": 51.5,
+    "inaccuracies": 5.88,
+    "mistakes": 2.12,
+    "blunders": 1.0
+   },
+   "bot": {
+    "accuracy": 88.6,
+    "cp_loss": 61.8,
+    "inaccuracies": 5.63,
+    "mistakes": 1.97,
+    "blunders": 1.0
+   },
+   "bot_without_guard": {
+    "accuracy": 81.34,
+    "cp_loss": 120.0,
+    "inaccuracies": 8.65,
+    "mistakes": 3.62,
+    "blunders": 7.74
+   }
+  },
+  {
+   "band": 7,
+   "label": "2200+",
+   "rating": 2300,
+   "temperature": 0.55,
+   "min_prob": 0.05,
+   "keep_inaccuracy": 0.2,
+   "keep_mistake": 0.05,
+   "keep_blunder": 0.0,
+   "players": {
+    "accuracy": 90.18,
+    "cp_loss": 49.8,
+    "inaccuracies": 6.62,
+    "mistakes": 1.5,
+    "blunders": 1.38
+   },
+   "bot": {
+    "accuracy": 88.55,
+    "cp_loss": 59.9,
+    "inaccuracies": 6.39,
+    "mistakes": 1.61,
+    "blunders": 1.12
+   },
+   "bot_without_guard": {
+    "accuracy": 79.71,
+    "cp_loss": 133.4,
+    "inaccuracies": 8.64,
+    "mistakes": 4.02,
+    "blunders": 9.43
+   }
+  }
+ ],
+ "check": [
+  {
+   "label": "800-999",
+   "positions": 400,
+   "players": {
+    "accuracy": 84.5,
+    "cp_loss": 94.5,
+    "inaccuracies": 8.25,
+    "mistakes": 3.25,
+    "blunders": 5.75
+   },
+   "bot": {
+    "accuracy": 86.56,
+    "cp_loss": 88.0,
+    "inaccuracies": 6.2,
+    "mistakes": 2.62,
+    "blunders": 4.96
+   },
+   "bot_without_guard": {
+    "accuracy": 84.64,
+    "cp_loss": 103.4,
+    "inaccuracies": 5.5,
+    "mistakes": 4.27,
+    "blunders": 6.5
+   }
+  },
+  {
+   "label": "1000-1199",
+   "positions": 400,
+   "players": {
+    "accuracy": 87.63,
+    "cp_loss": 83.5,
+    "inaccuracies": 4.5,
+    "mistakes": 0.75,
+    "blunders": 4.75
+   },
+   "bot": {
+    "accuracy": 87.75,
+    "cp_loss": 82.7,
+    "inaccuracies": 6.13,
+    "mistakes": 1.51,
+    "blunders": 2.5
+   },
+   "bot_without_guard": {
+    "accuracy": 82.17,
+    "cp_loss": 131.9,
+    "inaccuracies": 6.37,
+    "mistakes": 3.13,
+    "blunders": 8.11
+   }
+  },
+  {
+   "label": "1200-1399",
+   "positions": 400,
+   "players": {
+    "accuracy": 87.86,
+    "cp_loss": 69.1,
+    "inaccuracies": 7.5,
+    "mistakes": 1.0,
+    "blunders": 4.0
+   },
+   "bot": {
+    "accuracy": 86.81,
+    "cp_loss": 86.2,
+    "inaccuracies": 5.85,
+    "mistakes": 2.56,
+    "blunders": 3.65
+   },
+   "bot_without_guard": {
+    "accuracy": 82.8,
+    "cp_loss": 119.7,
+    "inaccuracies": 6.94,
+    "mistakes": 3.24,
+    "blunders": 7.61
+   }
+  },
+  {
+   "label": "1400-1599",
+   "positions": 400,
+   "players": {
+    "accuracy": 87.11,
+    "cp_loss": 72.1,
+    "inaccuracies": 6.0,
+    "mistakes": 4.5,
+    "blunders": 2.0
+   },
+   "bot": {
+    "accuracy": 85.52,
+    "cp_loss": 94.1,
+    "inaccuracies": 7.42,
+    "mistakes": 3.63,
+    "blunders": 3.28
+   },
+   "bot_without_guard": {
+    "accuracy": 81.09,
+    "cp_loss": 131.4,
+    "inaccuracies": 7.88,
+    "mistakes": 4.46,
+    "blunders": 8.0
+   }
+  },
+  {
+   "label": "1600-1799",
+   "positions": 400,
+   "players": {
+    "accuracy": 89.1,
+    "cp_loss": 52.6,
+    "inaccuracies": 6.0,
+    "mistakes": 2.0,
+    "blunders": 2.0
+   },
+   "bot": {
+    "accuracy": 89.02,
+    "cp_loss": 65.0,
+    "inaccuracies": 5.04,
+    "mistakes": 1.44,
+    "blunders": 2.15
+   },
+   "bot_without_guard": {
+    "accuracy": 84.77,
+    "cp_loss": 101.2,
+    "inaccuracies": 5.91,
+    "mistakes": 2.51,
+    "blunders": 6.12
+   }
+  },
+  {
+   "label": "1800-1999",
+   "positions": 400,
+   "players": {
+    "accuracy": 87.26,
+    "cp_loss": 69.8,
+    "inaccuracies": 8.25,
+    "mistakes": 1.0,
+    "blunders": 4.25
+   },
+   "bot": {
+    "accuracy": 88.05,
+    "cp_loss": 67.9,
+    "inaccuracies": 5.43,
+    "mistakes": 2.39,
+    "blunders": 2.14
+   },
+   "bot_without_guard": {
+    "accuracy": 81.82,
+    "cp_loss": 120.4,
+    "inaccuracies": 7.94,
+    "mistakes": 3.74,
+    "blunders": 7.73
+   }
+  },
+  {
+   "label": "2000-2199",
+   "positions": 400,
+   "players": {
+    "accuracy": 89.16,
+    "cp_loss": 57.9,
+    "inaccuracies": 5.25,
+    "mistakes": 1.75,
+    "blunders": 3.0
+   },
+   "bot": {
+    "accuracy": 89.05,
+    "cp_loss": 62.0,
+    "inaccuracies": 5.47,
+    "mistakes": 2.21,
+    "blunders": 1.25
+   },
+   "bot_without_guard": {
+    "accuracy": 81.35,
+    "cp_loss": 120.0,
+    "inaccuracies": 9.37,
+    "mistakes": 4.4,
+    "blunders": 7.38
+   }
+  },
+  {
+   "label": "2200+",
+   "positions": 400,
+   "players": {
+    "accuracy": 89.86,
+    "cp_loss": 48.9,
+    "inaccuracies": 7.0,
+    "mistakes": 2.25,
+    "blunders": 0.75
+   },
+   "bot": {
+    "accuracy": 88.88,
+    "cp_loss": 57.4,
+    "inaccuracies": 6.92,
+    "mistakes": 1.13,
+    "blunders": 1.0
+   },
+   "bot_without_guard": {
+    "accuracy": 79.26,
+    "cp_loss": 135.9,
+    "inaccuracies": 9.48,
+    "mistakes": 3.63,
+    "blunders": 9.89
+   }
+  }
+ ]
+}

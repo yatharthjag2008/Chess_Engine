@@ -4,7 +4,8 @@ The model picks moves the way players of a rating do, but the small laptop model
 imitates (scripts/accuracy_match.py: 9.1 blunders per 100 moves imitating 2200+ players, who make 1.4). Before the
 bot plays, Stockfish judges each move it might play (one search for the best value, one limited to those moves), and
 the review's classes are applied: losing at least 20 win-% points is a mistake, at least 30 a blunder. A mistake
-keeps ``keep_mistake`` of its chance and a blunder ``keep_blunder``; every other move keeps all of it, and the
+keeps ``keep_mistake`` of its chance and a blunder ``keep_blunder`` (an inaccuracy, 10 points, ``keep_inaccuracy``);
+every other move keeps all of it, and the
 chances are renormalized. ``keep_*`` are fitted per rating so the bot makes as many mistakes and blunders per 100
 moves as real players of that rating (scripts/fit_guard.py). When every candidate is a blunder (a lost position),
 the weights cancel out and the bot plays as the model says.
@@ -32,9 +33,10 @@ class GuardSettings:
     keep_mistake: float = 1.0
     keep_blunder: float = 1.0
     depth: int = 10
+    keep_inaccuracy: float = 1.0
 
     def __post_init__(self) -> None:
-        for name in ("keep_mistake", "keep_blunder"):
+        for name in ("keep_mistake", "keep_blunder", "keep_inaccuracy"):
             value = getattr(self, name)
             if not 0 <= value <= 1:
                 raise ValueError(f"{name} must be between 0 and 1, got {value}")
@@ -43,7 +45,7 @@ class GuardSettings:
 
     @property
     def off(self) -> bool:
-        return self.keep_mistake == 1 and self.keep_blunder == 1
+        return self.keep_mistake == 1 and self.keep_blunder == 1 and self.keep_inaccuracy == 1
 
 
 def move_class(best_cp: int, cp: int, review: ReviewConfig | None = None) -> MoveClass:
@@ -60,7 +62,8 @@ def guard_weights(best_cp: int, values: Mapping[str, int], settings: GuardSettin
     for uci, cp in values.items():
         cls = move_class(best_cp, cp, review)
         weights[uci] = (settings.keep_blunder if cls is MoveClass.BLUNDER
-                        else settings.keep_mistake if cls is MoveClass.MISTAKE else 1.0)
+                        else settings.keep_mistake if cls is MoveClass.MISTAKE
+                        else settings.keep_inaccuracy if cls is MoveClass.INACCURACY else 1.0)
     return weights
 
 

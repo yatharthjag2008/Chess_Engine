@@ -308,17 +308,29 @@ export async function loadStyle(name, base = "styles/") {
            policyBias: Float32Array.from(data.policy_bias) };
 }
 
-/** Pick a move: ``temperature`` 1 plays each move as often as the players do; lower favours the likeliest. */
-export function sampleMove(moves, temperature = 1, random = Math.random, { minProb = 0 } = {}) {
-  if (!moves.length) return null;
-  // As chess_engine.bot.sampling: moves under `minProb` are dropped (the likeliest always stays), then temperature.
+/** The bot's chance of playing each move (as chess_engine.bot.sampling): moves under `minProb` are dropped (the
+ *  likeliest always stays), then temperature; they add up to 1. */
+export function samplingChances(moves, temperature = 1, minProb = 0) {
+  if (!moves.length) return [];
   const best = moves.reduce((a, m) => (m.prob > a.prob ? m : a), moves[0]);
   const weights = moves.map((m) => (m === best || m.prob >= minProb ? Math.pow(m.prob, 1 / Math.max(temperature, 1e-3)) : 0));
   const total = weights.reduce((a, b) => a + b, 0);
-  let r = random() * total;
+  return weights.map((w) => w / total);
+}
+
+/** Pick one of `moves` with the given chances. */
+export function pickByChances(moves, chances, random = Math.random) {
+  let r = random() * chances.reduce((a, b) => a + b, 0);
   for (let i = 0; i < moves.length; i++) {
-    r -= weights[i];
-    if (r <= 0) return moves[i];
+    r -= chances[i];
+    if (r <= 0 && chances[i] > 0) return moves[i];
   }
+  for (let i = moves.length - 1; i >= 0; i--) if (chances[i] > 0) return moves[i];
   return moves[moves.length - 1];
+}
+
+/** Pick a move: ``temperature`` 1 plays each move as often as the players do; lower favours the likeliest. */
+export function sampleMove(moves, temperature = 1, random = Math.random, { minProb = 0 } = {}) {
+  if (!moves.length) return null;
+  return pickByChances(moves, samplingChances(moves, temperature, minProb), random);
 }

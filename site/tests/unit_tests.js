@@ -18,6 +18,7 @@ import { MATE_CP, finishedEval } from "../js/stockfish.js";
 import { coachGame, explainLevel, explainMistake, hangingPieces, newlyHanging } from "../js/coach.js";
 import { HintBudget, HintEngine, detailFor, makeHint, moveThemes, threatenedPiece } from "../js/hints.js";
 import { pendingCount, track } from "../js/analytics.js";
+import { guardIsOn, guardWeights, guardedChances, moveClass } from "../js/guard.js";
 import { ADAPTIVE, LiveAdjuster, botRatingFor, expectedScore, readProfile, recordGame, scoreFor,
          updateRating } from "../js/adaptive.js";
 
@@ -822,6 +823,23 @@ test("tracking: an action is counted as a path and a title only, and waits for t
   } finally {
     delete window.goatcounter;
   }
+});
+
+// ------------------------------------------------------------------ the blunder guard
+
+test("guard: move classes, weights and chances, as the Python guard computes them", () => {
+  equal([moveClass(0, 0), moveClass(0, -60), moveClass(0, -250), moveClass(0, -600), moveClass(9999, 0)],
+        ["best", "good", "mistake", "blunder", "blunder"]);
+  const keep = { keepMistake: 0.5, keepBlunder: 0.1 };
+  equal(guardWeights(0, { a: 0, b: -250, c: -600 }, keep), { a: 1, b: 0.5, c: 0.1 });
+  const p = guardedChances(["a", "b", "c", "d"], [0.4, 0.2, 0.3, 0.1], 0, { a: 0, b: -250, c: -600 }, keep);
+  const expected = [0.4, 0.1, 0.03, 0.1].map((x) => x / 0.63);
+  p.forEach((x, i) => assert(Math.abs(x - expected[i]) < 1e-9, `${p} vs ${expected}`));
+  equal(guardedChances(["a", "b"], [0.5, 0.5], 0, { a: -900, b: -900 }, { keepMistake: 0, keepBlunder: 0 }), [0.5, 0.5],
+        "everything a blunder: the model's chances stay");
+  equal([guardIsOn({ keepMistake: 1, keepBlunder: 1 }), guardIsOn({ keepMistake: 1, keepBlunder: 0.3 }), guardIsOn(null),
+         guardIsOn({ keepMistake: 1, keepBlunder: 1, keepInaccuracy: 0.5 })], [false, true, false, true]);
+  equal(guardWeights(0, { i: -130 }, { keepInaccuracy: 0.5 }), { i: 0.5 }, "an inaccuracy");
 });
 
 run();

@@ -39,7 +39,8 @@ export function makeDial(data) {
     return [j - 1, (label - labels[j - 1]) / (labels[j] - labels[j - 1])];
   };
   return {
-    calibrated: true, ladder, min: data.min, max: data.max, step: data.step || 50, anchor: data.anchor,
+    calibrated: true, ladder, guarded: data.kind === "guarded", min: data.min, max: data.max, step: data.step || 50,
+    anchor: data.anchor ?? 1500,
     points: data.points,
     /** A ladder's settings for strength `label`: { input, temperature, minProb } (null for a plain dial). */
     settingsFor(label) {
@@ -47,9 +48,15 @@ export function makeDial(data) {
       const [i, t] = position(label);
       const a = data.points[i];
       const b = data.points[Math.min(i + 1, data.points.length - 1)];
-      const mix = (x, y) => x + t * (y - x);
-      return { input: Math.round(mix(a.input, b.input)), temperature: mix(a.temperature, b.temperature),
-               minProb: mix(a.min_prob, b.min_prob) };
+      const mix = (x, y) => (t >= 1 ? y : t <= 0 ? x : x + t * (y - x));
+      const out = { input: Math.round(mix(a.input, b.input)), temperature: mix(a.temperature, b.temperature),
+                    minProb: mix(a.min_prob, b.min_prob) };
+      if (typeof a.keep_blunder === "number" && typeof b.keep_blunder === "number") {   // a guarded dial
+        out.keepMistake = mix(a.keep_mistake, b.keep_mistake);
+        out.keepBlunder = mix(a.keep_blunder, b.keep_blunder);
+        out.keepInaccuracy = mix(a.keep_inaccuracy ?? 1, b.keep_inaccuracy ?? 1);
+      }
+      return out;
     },
     labelFor: (input) => interp(input, inputs, labels),
     /** The lowest input that plays at `label` (as DialCalibration.input_for; a ladder's interpolated input). */

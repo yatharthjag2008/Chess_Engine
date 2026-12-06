@@ -13,6 +13,7 @@ site.ui.thinkScale = 0.01;                       // timed games: the bot thinks 
 const DIAL = await (await fetch("../data/dial.json")).json();
 assert(site.ui.dial.calibrated, "the page loaded the honest dial");
 site.setDial(null);                              // most tests: the plain dial (a label is the model's input)
+site.ui.judgeMoves = () => { throw new Error("tests do not start Stockfish"); };   // a guarded dial falls back
 const $ = (id) => document.getElementById(id);
 
 test("the model loads and checks itself against PyTorch", () => {
@@ -535,7 +536,7 @@ test("the network gets the clocks, so short time changes the bot's choices like 
   let seen = null;
   const predict = site.ui.model.predict.bind(site.ui.model);
   site.ui.model.predict = (chess, rating, options) => { seen = options; return predict(chess, rating, options); };
-  site.botMove();
+  await site.botMove();
   site.ui.model.predict = predict;
   equal(seen.base, 180, "botMove passes them on");
   await site.newGame({ rating: 1500, color: "white" });
@@ -1031,38 +1032,37 @@ test("styles: the Style choice appears when the site has some, and the bot plays
   assert($("style-field").hidden);
 });
 
-test("the honest dial: measured strengths, and stronger settings imitate stronger players more carefully", async () => {
+test("the dial matched to real players: strength = the rating imitated, with a blunder guard tighter as it rises", async () => {
   site.ui.random = () => 0.5;
   site.setDial(DIAL);
   const [low, high] = [DIAL.min, DIAL.max];
   equal([$("rating").min, $("rating").max], [String(low), String(high)]);
-  assert(site.ui.dial.ladder, "a strength ladder: each step has its own carefulness");
-  const mid = Math.round((low + high) / 100) * 50;
-  $("rating").value = String(mid);
+  assert(site.ui.dial.guarded && site.ui.dial.ladder, "a guarded dial");
+  $("rating").value = "1500";
   $("rating").dispatchEvent(new Event("input"));
-  equal($("rating-value").textContent, String(mid));
-  assert($("dial-note").textContent.includes(`${low}-${high} is the range the bot really plays`), $("dial-note").textContent);
-  assert(/At \d+ it imitates players rated about \d+, picking /.test($("dial-note").textContent), $("dial-note").textContent);
-  // Stronger on the dial: imitating stronger players, and picking more carefully.
-  const steps = [low, mid, high].map((label) => site.ui.dial.settingsFor(label));
-  assert(steps[0].input <= steps[1].input && steps[1].input <= steps[2].input, JSON.stringify(steps));
-  assert(steps[0].temperature >= steps[1].temperature && steps[1].temperature >= steps[2].temperature, JSON.stringify(steps));
-  equal(site.samplingFor(high), { temperature: steps[2].temperature, minProb: steps[2].minProb });
+  assert($("dial-note").textContent.startsWith("Matched to real players: at 1500 the bot imitates players rated about 1500"),
+         $("dial-note").textContent);
+  const lowest = site.samplingFor(low);
+  const highest = site.samplingFor(high);
+  assert(highest.keepBlunder <= lowest.keepBlunder && highest.keepMistake <= lowest.keepMistake,
+         `stronger keeps fewer errors: ${JSON.stringify([lowest, highest])}`);
+  equal(site.modelRating(1700), 1700, "it imitates the players it is matched to");
   const model = site.ui.model;
   const predict = model.predict.bind(model);
   const asked = [];
   model.predict = (chess, rating, options) => { asked.push(rating); return predict(chess, rating, options); };
+  site.ui.judgeMoves = async (fen, ucis) => ({ bestCp: 0, values: Object.fromEntries(ucis.map((u) => [u, 0])) });
   try {
     await site.newGame({ rating: high, color: "white" });
     await site.play("e2e4");
   } finally {
     model.predict = predict;
+    site.ui.judgeMoves = () => { throw new Error("tests do not start Stockfish"); };
   }
-  equal(asked, [steps[2].input], "the model imitates the players the dial says");
+  equal(asked, [high]);
   equal($("top-name").textContent, `Bot ${high}`);
-  assert(site.pgn().includes(`[BotImitates "${steps[2].input}"]`));
   await site.newGame({ rating: 3000, color: "white" });
-  equal(site.ui.rating, high, "only strengths the bot can play");
+  equal(site.ui.rating, high, "only strengths the bot was matched for");
   site.resetProfile(2600);
   await site.newGame({ rating: 1500, color: "white", difficulty: "between" });
   equal(site.ui.rating, high, "Follow my level stays within the dial too");
@@ -1114,6 +1114,42 @@ test("the bot never plays a move the model rates under 5%, and favours likely on
     equal(site.ui.last.prob, 0.6, "a middle draw: the favourite, now that likely moves count more");
   } finally {
     model.predict = predict;
+  }
+});
+
+test("the blunder guard: a judged blunder loses its chance, the guard is skipped when Stockfish is unavailable", async () => {
+  site.ui.random = () => 0.5;
+  const guarded = { min: 900, max: 2300, step: 50, anchor: null, points: [
+    { input: 900, label: 900, temperature: 1, min_prob: 0.02, keep_mistake: 0.5, keep_blunder: 0.5 },
+    { input: 2300, label: 2300, temperature: 0.7, min_prob: 0.04, keep_mistake: 0.1, keep_blunder: 0 }] };
+  site.setDial(guarded);
+  equal(site.samplingFor(2300), { temperature: 0.7, minProb: 0.04, keepMistake: 0.1, keepBlunder: 0, keepInaccuracy: 1 });
+  site.ui.judgeMoves = async (fen, ucis) => ({ bestCp: 0, values: Object.fromEntries(ucis.map((u) => [u, 0])) });
+  await site.newGame({ rating: 2300, color: "white" });
+  await site.play("e2e4");
+  const favourite = site.ui.last.candidates[0].uci;
+  // The next bot move: whatever the model likes best is judged a blunder; everything else is fine.
+  let judged = null;
+  site.ui.judgeMoves = async (fen, ucis, depth) => {
+    judged = { ucis, depth };
+    const values = Object.fromEntries(ucis.map((u) => [u, u === favourite ? -900 : 0]));
+    return { bestCp: 0, values };
+  };
+  try {
+    await site.newGame({ rating: 2300, color: "white" });
+    await site.play("e2e4");
+    assert(judged && judged.ucis.length > 1 && judged.depth === site.GUARD_DEPTH, JSON.stringify(judged));
+    assert(site.ui.last.uci !== favourite, "the judged blunder was not played");
+    site.ui.judgeMoves = async () => { throw new Error("no Stockfish here"); };
+    site.ui.guardFailed = false;
+    await site.newGame({ rating: 2300, color: "white" });
+    await site.play("d2d4");
+    equal(site.ui.chess.history().length, 2, "the bot still moves");
+    assert(site.ui.guardFailed, "and plays on without the guard");
+  } finally {
+    site.ui.judgeMoves = (fen, ucis, depth) => { throw new Error("tests do not start Stockfish"); };
+    site.ui.guardFailed = false;
+    site.setDial(null);
   }
 });
 

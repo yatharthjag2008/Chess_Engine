@@ -161,6 +161,50 @@ export class StockfishAnalyzer {
     return result;
   }
 
+  /**
+   * For the blunder guard: the best evaluation of `fen` and the value of each of `ucis` (centipawns, the side to
+   * move's view), as StockfishAnalyzer.move_values: one search for the best, one limited to those moves (UCI
+   * searchmoves with one line per move). A move the limited search does not report is judged on its own.
+   */
+  moveValues(fen, ucis, { depth = this.depth } = {}) {
+    const job = this.queue.then(() => this.runMoveValues(fen, ucis, depth));
+    this.queue = job.catch(() => {});
+    return job;
+  }
+
+  async runMoveValues(fen, ucis, depth) {
+    if (!ucis.length) throw new Error("no moves to judge");
+    const chess = new Chess(fen);
+    if (finishedEval(chess) !== null) throw new Error("the game is over");
+    const best = await this.run(fen, depth);
+    await this.start();
+    const values = {};
+    const lines = new Map();
+    const finished = this.until((l) => l.startsWith("bestmove"), (line) => {
+      const info = parseInfo(line);
+      if (info && info.pv.length && (!lines.has(info.multipv) || info.depth >= lines.get(info.multipv).depth)) {
+        lines.set(info.multipv, info);
+      }
+    }, 120000);
+    this.send(`setoption name MultiPV value ${ucis.length}`);
+    this.send(`position fen ${fen}`);
+    this.send(`go depth ${depth} searchmoves ${ucis.join(" ")}`);
+    try {
+      await finished;
+    } finally {
+      this.send(`setoption name MultiPV value ${this.multipv}`);
+    }
+    for (const info of lines.values()) if (ucis.includes(info.pv[0])) values[info.pv[0]] = info.cp;
+    for (const uci of ucis) {
+      if (uci in values) continue;
+      const after = new Chess(fen);
+      after.move(uci);
+      const done = finishedEval(after);
+      values[uci] = -(done !== null ? done : (await this.run(after.fen(), depth)).bestCp);
+    }
+    return { bestCp: Math.max(best.bestCp, ...Object.values(values)), values };
+  }
+
   terminate() {
     if (this.worker) this.worker.terminate();
     this.worker = null;

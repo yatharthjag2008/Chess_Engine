@@ -2,7 +2,8 @@
 
 import { Chess } from "../vendor/chess.js";
 import { Board, pieceEl } from "./board.js";
-import { loadModel, loadStyle, loadStyles, sampleMove } from "./engine.js";
+import { loadModel, loadStyle, loadStyles, pickByChances, samplingChances } from "./engine.js";
+import { guardIsOn, guardedChances } from "./guard.js";
 import { Sounds, soundFor } from "./sounds.js";
 import { START, canMate, captured, describeCaptures } from "./material.js";
 import { stored } from "./storage.js";
@@ -39,7 +40,12 @@ export const ui = {
   hints: new HintBudget(HINTS.limit),   // this game's hints
   hint: null,          // the latest hint: { fen, data }, shown while that position is on the board
   hintEngine: null,    // Stockfish and the model, started on the first hint
-  makeHintEngine: () => new HintEngine(ui.model, new StockfishAnalyzer({ depth: HINTS.depth, multipv: HINTS.multipv })),
+  makeHintEngine: () => new HintEngine(ui.model, stockfish()),
+  engine: null,        // one Stockfish for hints and the blunder guard, started when first needed
+  makeEngine: () => new StockfishAnalyzer({ depth: HINTS.depth, multipv: HINTS.multipv }),
+  // The blunder guard's judge: { bestCp, values } for the moves the bot might play (replaceable in tests).
+  judgeMoves: (fen, ucis, depth) => stockfish().moveValues(fen, ucis, { depth }),
+  guardFailed: false,  // Stockfish could not start: the bot plays without the guard
   styles: [],          // the styles and ghosts the site offers (styles/index.json)
   style: null,         // this game's style (its adapter), or null for players of the rating
   styleName: "",
@@ -54,11 +60,25 @@ export function modelRating(label = ui.rating) {
   return ui.dial.inputFor(label);
 }
 
-/** How carefully the bot picks at strength `label`: the ladder dial's temperature and minimum, else SAMPLING. */
+/** How carefully the bot picks at strength `label`: the dial's temperature, minimum and (a guarded dial) the blunder
+ *  guard's keep values; else SAMPLING with no guard. */
 export function samplingFor(label = ui.rating) {
   const s = ui.dial.settingsFor(label);
-  return s ? { temperature: s.temperature, minProb: s.minProb } : SAMPLING;
+  if (!s) return SAMPLING;
+  const out = { temperature: s.temperature, minProb: s.minProb };
+  if (s.keepMistake !== undefined) {
+    Object.assign(out, { keepMistake: s.keepMistake, keepBlunder: s.keepBlunder, keepInaccuracy: s.keepInaccuracy });
+  }
+  return out;
 }
+
+/** The shared Stockfish (hints and the blunder guard). */
+function stockfish() {
+  if (!ui.engine) ui.engine = ui.makeEngine();
+  return ui.engine;
+}
+
+export const GUARD_DEPTH = 10;   // as scripts/fit_guard.py fitted it
 
 /** Adaptive difficulty within the strengths the bot can play. */
 function adaptiveCfg() {
@@ -86,6 +106,12 @@ function renderDialNote() {
     return;
   }
   const label = Number($("rating").value);
+  if (ui.dial.guarded) {
+    note.textContent = `Matched to real players: at ${label} the bot imitates players rated about ${label}, and a quick `
+      + `Stockfish check keeps its inaccuracies, mistakes and blunders about as frequent as theirs (measured on real `
+      + `games the model never saw). ${ui.dial.min}-${ui.dial.max} is the range it was matched for.`;
+    return;
+  }
   const s = ui.dial.settingsFor(label);
   const care = !s ? "" : s.temperature >= 0.85 ? ", picking loosely (more mistakes, like a beginner)"
     : s.temperature >= 0.5 ? ", picking fairly carefully" : ", picking carefully (its likeliest moves)";
@@ -650,13 +676,30 @@ export function clockContext() {
  *  player's move less often (28% instead of 37.7% on held-out games; scripts/sampling_study.py). */
 export const SAMPLING = { temperature: 0.5, minProb: 0.05 };
 
-/** The bot picks a move the way players of its rating most often play. */
-export function botMove() {
+/** The bot picks a move the way players of its rating play: the model's chances at that rating, the dial's
+ *  carefulness, and (a guarded dial) the blunder guard, so it errs about as often as those players. Returns null if
+ *  the game moved on while Stockfish was judging (a new game, a resignation). */
+export async function botMove() {
   const c = ui.chess;
+  const fen = c.fen();
   const imitates = modelRating();
   const { moves, wdl } = ui.model.predict(c, imitates, { ...clockContext(), style: ui.style });
   const sampling = samplingFor();
-  const choice = sampleMove(moves, sampling.temperature, ui.random, { minProb: sampling.minProb });
+  let chances = samplingChances(moves, sampling.temperature, sampling.minProb);
+  const hurry = ui.clock && ui.clock.left(c.turn()) < 5000;  // in time trouble, no time to check (players blunder too)
+  if (guardIsOn(sampling) && !ui.guardFailed && !hurry) {
+    const ucis = moves.filter((_, i) => chances[i] > 0).map((m) => m.uci);
+    if (ucis.length > 1) {
+      try {
+        const { bestCp, values } = await ui.judgeMoves(fen, ucis, GUARD_DEPTH);
+        chances = guardedChances(moves.map((m) => m.uci), chances, bestCp, values, sampling);
+      } catch {
+        ui.guardFailed = true;                                 // Stockfish unavailable here: play without the guard
+      }
+    }
+  }
+  if (ui.chess !== c || c.fen() !== fen || ui.over) return null;
+  const choice = pickByChances(moves, chances, ui.random);
   makeMove(choice.uci);
   ui.last = { san: choice.san, uci: choice.uci, prob: choice.prob, candidates: moves, imitates };
   ui.thoughts[c.history().length] = ui.last;
@@ -692,10 +735,11 @@ function botTurn() {
         resolve();
         return;
       }
-      botMove();
-      ui.busy = false;
-      render();
-      resolve();
+      botMove().catch(() => null).then(() => {
+        ui.busy = false;
+        render();
+        resolve();
+      });
     }, delay));
   });
 }

@@ -71,4 +71,15 @@ test("a real hint: Stockfish finds the mate, the model says how often your level
   hints.analyzer.terminate();
 });
 
+test("move values for the blunder guard: the best, and each move asked about", async () => {
+  const engine = new StockfishAnalyzer({ depth: 10, multipv: 2 });
+  const { bestCp, values } = await engine.moveValues("6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1", ["d1d8", "h2h3", "d1d2"]);
+  assert(bestCp >= MATE_CP - 1 && values.d1d8 >= MATE_CP - 1, JSON.stringify({ bestCp, values }));
+  equal(Object.keys(values).sort(), ["d1d2", "d1d8", "h2h3"]);
+  assert(values.h2h3 < MATE_CP - 1000, "a quiet move is no mate");
+  const again = await engine.analyse("6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1");
+  equal(again.lines.length, 2, "the engine's own line count is back after a limited search");
+  engine.terminate();
+});
+
 run();

@@ -51,7 +51,7 @@ def test_an_inverted_pair_is_made_monotone() -> None:
         calibrate(_bots([1, 2, 3, 4, 5, 6]), anchor=3000)
 
 
-def test_the_committed_dial_is_what_the_script_builds(tmp_path) -> None:
+def test_the_ladder_dial_builds_from_the_ladder_run(tmp_path) -> None:
     spec = importlib.util.spec_from_file_location("build_dial", ROOT / "scripts" / "build_dial.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -59,14 +59,24 @@ def test_the_committed_dial_is_what_the_script_builds(tmp_path) -> None:
     messages: list[str] = []
     assert module.main(["--out", str(out)], write=messages.append) == 0
     assert messages[0].startswith("dial ") and "(anchor 1500)" in messages[0]
-    committed = json.loads((ROOT / "site" / "data" / "dial.json").read_text(encoding="utf-8"))
-    assert json.loads(out.read_text(encoding="utf-8")) == committed
-    assert [p["input"] for p in committed["points"]] == [800, 1100, 1400, 1700, 2000, 2300]
-    temperatures = [p["temperature"] for p in committed["points"]]
+    built = json.loads(out.read_text(encoding="utf-8"))
+    assert [p["input"] for p in built["points"]] == [800, 1100, 1400, 1700, 2000, 2300]
+    temperatures = [p["temperature"] for p in built["points"]]
     assert temperatures == sorted(temperatures, reverse=True), "stronger steps pick more carefully"
-    labels = [p["label"] for p in committed["points"]]
-    assert labels == sorted(labels) and committed["min"] < committed["max"]
-    assert 600 < committed["anchor_strength"] < 900, "the plain dial's measured strength at 1500 sets the scale"
+    assert 600 < built["anchor_strength"] < 900
+
+
+def test_the_committed_dial_is_matched_to_real_players() -> None:
+    """site/data/dial.json comes from scripts/fit_guard.py: a label is the rating imitated, with its guard."""
+    dial = json.loads((ROOT / "site" / "data" / "dial.json").read_text(encoding="utf-8"))
+    assert dial["kind"] == "guarded" and (dial["min"], dial["max"]) == (900, 2300)
+    points = dial["points"]
+    assert all(p["label"] == p["input"] for p in points)
+    assert points[-1]["keep_blunder"] <= points[0]["keep_blunder"], "strong players blunder less"
+    for p in points:
+        assert abs(p["bot"]["blunders"] - p["players"]["blunders"]) < 0.6, p
+        assert abs(p["bot"]["mistakes"] - p["players"]["mistakes"]) < 0.6, p
+        assert abs(p["bot"]["accuracy"] - p["players"]["accuracy"]) < 2.0, p
 
 
 def test_a_ladder_sets_carefulness_with_strength_on_the_plain_dials_scale() -> None:

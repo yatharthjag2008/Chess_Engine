@@ -30,6 +30,9 @@ def test_weights_and_probabilities() -> None:
     lost = guarded_probabilities(["a", "b"], np.array([0.5, 0.5]), 0, {"a": -900, "b": -900}, GuardSettings(0, 0))
     assert np.allclose(lost, [0.5, 0.5]), "everything a blunder: the model's chances stay"
     assert GuardSettings().off and not s.off
+    small = GuardSettings(keep_inaccuracy=0.5)
+    assert guard_weights(0, {"a": 0, "i": -130}, small) == {"a": 1.0, "i": 0.5}, "an inaccuracy (about 11 points)"
+    assert not small.off
     with pytest.raises(ValueError):
         GuardSettings(keep_blunder=1.5)
 
