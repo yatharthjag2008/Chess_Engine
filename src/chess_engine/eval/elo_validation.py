@@ -70,15 +70,20 @@ def make_players(
     predictor: MovePredictor,
     stockfish_command: str | Sequence[str] | None,
     sampling: SamplingSettings | None = None,
+    ladder: dict[int, SamplingSettings] | None = None,
 ) -> dict[str, Player]:
     """One bot per rating (sharing the model, each with its own seed) and one Stockfish per level.
 
-    With ``stockfish_command`` None, only the bots are created (Stockfish pairings are then skipped).
+    ``ladder`` gives a bot its own sampling by rating (a strength ladder: looser for weaker settings, more careful
+    for stronger ones); the others use ``sampling``. With ``stockfish_command`` None, only the bots are created
+    (Stockfish pairings are then skipped).
     """
     sampling = sampling or SamplingSettings()
+    ladder = ladder or {}
     players: dict[str, Player] = {}
     for i, rating in enumerate(sorted(cfg.bot_ratings)):
-        players[bot_key(rating)] = BotAgent(BotPlayer(predictor, rating, sampling, seed=cfg.seed * 1000 + i))
+        players[bot_key(rating)] = BotAgent(BotPlayer(predictor, rating, ladder.get(rating, sampling),
+                                                      seed=cfg.seed * 1000 + i))
     if stockfish_command is not None:
         for elo in sorted(cfg.stockfish_elos):
             players[stockfish_key(elo)] = StockfishPlayer(stockfish_command, elo, cfg.stockfish_move_seconds)

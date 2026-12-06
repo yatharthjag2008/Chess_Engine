@@ -141,3 +141,31 @@ def test_analyze_without_stockfish_and_errors() -> None:
     assert sum(measured) / 2 == pytest.approx(1300)  # mean fixed at the mean dial rating
     with pytest.raises(ValueError):
         analyze([])
+
+
+def test_a_ladder_gives_each_bot_its_own_sampling() -> None:
+    from chess_engine.bot.sampling import SamplingSettings
+
+    cfg = EloValidationConfig(bot_ratings=[900, 1500], stockfish_elos=[])
+    loose, careful = SamplingSettings(temperature=1.0, min_prob=0.02), SamplingSettings(temperature=0.25, min_prob=0.05)
+    players = make_players(cfg, small_predictor(), None, SamplingSettings(), {900: loose, 1500: careful})
+    assert players["bot:900"].bot.sampling == loose and players["bot:1500"].bot.sampling == careful
+
+
+def test_parse_ladder() -> None:
+    import importlib.util
+    from pathlib import Path
+
+    import pytest
+
+    spec = importlib.util.spec_from_file_location("elo_validation_script",
+                                                  Path(__file__).resolve().parents[1] / "scripts" / "elo_validation.py")
+    script = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(script)
+    ladder = script.parse_ladder(["800:1:0.02", "2300:0.25:0.05"])
+    assert sorted(ladder) == [800, 2300]
+    assert ladder[2300].temperature == 0.25 and ladder[2300].min_prob == 0.05
+    with pytest.raises(ValueError, match="rating:temperature:min_prob"):
+        script.parse_ladder(["800:1"])
+    with pytest.raises(ValueError, match="two steps"):
+        script.parse_ladder(["800:1:0"])

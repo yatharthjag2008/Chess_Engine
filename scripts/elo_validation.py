@@ -9,6 +9,10 @@ Usage:
     python scripts/elo_validation.py --games 10 --ratings 1000 1500 2000
     python scripts/elo_validation.py --temperature 0.5 --out reports/elo/t05
     python scripts/elo_validation.py --analyze-only
+    python scripts/elo_validation.py --ladder 800:1:0.02 1400:0.7:0.04 2300:0.25:0.05 --out reports/elo/ladder
+
+A ladder gives each bot its own sampling, as rating:temperature:min_prob (a strength ladder for the website's dial,
+looser for weaker settings and more careful for stronger ones); it replaces --ratings and --temperature.
 """
 
 from __future__ import annotations
@@ -31,6 +35,20 @@ from chess_engine.stockfish import StockfishError, find_stockfish
 from chess_engine.training.run_log import json_safe
 
 
+def parse_ladder(items: list[str]) -> dict[int, SamplingSettings]:
+    """``["800:1:0.02", ...]`` -> {800: SamplingSettings(temperature=1, min_prob=0.02), ...}."""
+    ladder = {}
+    for item in items:
+        try:
+            rating, temperature, min_prob = item.split(":")
+            ladder[int(rating)] = SamplingSettings(temperature=float(temperature), min_prob=float(min_prob))
+        except ValueError as exc:
+            raise ValueError(f"a ladder step is rating:temperature:min_prob, got {item!r}") from exc
+    if len(ladder) < 2:
+        raise ValueError("a ladder needs at least two steps")
+    return ladder
+
+
 def main(argv: list[str] | None = None, stockfish_command=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--config", default=None)
@@ -39,6 +57,8 @@ def main(argv: list[str] | None = None, stockfish_command=None) -> int:
     parser.add_argument("--stockfish-elos", type=int, nargs="*", default=None, help="Stockfish UCI_Elo levels")
     parser.add_argument("--games", type=int, default=None, help="games per pairing")
     parser.add_argument("--temperature", type=float, default=None)
+    parser.add_argument("--ladder", nargs="+", default=None, metavar="RATING:TEMPERATURE:MIN_PROB",
+                        help="each bot's own sampling (replaces --ratings and --temperature)")
     parser.add_argument("--self-play", choices=["none", "adjacent", "all"], default=None)
     parser.add_argument("--no-stockfish", action="store_true", help="bots only (relative strengths, no judge)")
     parser.add_argument("--out", default=None, help="output directory (default: reports/elo/<run>_<model>)")
@@ -48,6 +68,9 @@ def main(argv: list[str] | None = None, stockfish_command=None) -> int:
 
     try:
         cfg = load_config(args.config)
+        ladder = parse_ladder(args.ladder) if args.ladder else None
+        if ladder:
+            args.ratings = sorted(ladder)
         overrides = {k: v for k, v in (("bot_ratings", args.ratings), ("stockfish_elos", args.stockfish_elos),
                                        ("games_per_pairing", args.games), ("temperature", args.temperature),
                                        ("self_play", args.self_play)) if v is not None}
@@ -64,7 +87,7 @@ def main(argv: list[str] | None = None, stockfish_command=None) -> int:
             if not args.no_stockfish:
                 command = stockfish_command or str(find_stockfish(cfg.stockfish.path))
             sampling = SamplingSettings(temperature, base.top_k, base.top_p, base.min_prob)
-            players = make_players(e, loaded.predictor(), command, sampling)
+            players = make_players(e, loaded.predictor(), command, sampling, ladder)
             pairings = schedule(e)
             total = len([p for p in pairings if p.a in players and p.b in players]) * e.games_per_pairing
             already = len(GameLog(log_path).done())
@@ -101,6 +124,9 @@ def main(argv: list[str] | None = None, stockfish_command=None) -> int:
              # the run time is only known when the games were played in this session
              "seconds": None if args.analyze_only else time.perf_counter() - start,
              "stockfish_version": "19"}
+    if ladder:
+        setup["ladder"] = [{"rating": r, "temperature": s.temperature, "min_prob": s.min_prob}
+                           for r, s in sorted(ladder.items())]
     plot_dial(analysis, out / CHARTS["dial"])
     plot_scores(analysis, out / CHARTS["scores"])
     (out / "results.json").write_text(json.dumps(json_safe({"setup": setup, **analysis}), indent=1) + "\n",
