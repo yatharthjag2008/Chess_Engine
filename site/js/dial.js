@@ -40,6 +40,7 @@ export function makeDial(data) {
   };
   return {
     calibrated: true, ladder, guarded: data.kind === "guarded", min: data.min, max: data.max, step: data.step || 50,
+    strength: data.kind === "guarded" && data.points.every((p) => typeof p.path === "number"),
     anchor: data.anchor ?? 1500,
     points: data.points,
     /** A ladder's settings for strength `label`: { input, temperature, minProb } (null for a plain dial). */
@@ -56,6 +57,8 @@ export function makeDial(data) {
         out.keepBlunder = mix(a.keep_blunder, b.keep_blunder);
         out.keepInaccuracy = mix(a.keep_inaccuracy ?? 1, b.keep_inaccuracy ?? 1);
       }
+      // a dial calibrated to game strength (scripts/calibrate_dial.py): where on its strength path the label plays
+      if (typeof a.path === "number" && typeof b.path === "number") out.path = Math.round(mix(a.path, b.path));
       return out;
     },
     labelFor: (input) => interp(input, inputs, labels),

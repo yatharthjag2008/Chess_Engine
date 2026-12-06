@@ -106,6 +106,19 @@ function renderDialNote() {
     return;
   }
   const label = Number($("rating").value);
+  if (ui.dial.strength) {
+    const s = ui.dial.settingsFor(label);
+    const imitates = Math.round(s.input / 10) * 10;
+    const how = s.path < 900
+      ? `picking more loosely than real ${imitates} players, with no blunder check`
+      : s.path <= 2300
+        ? "and a quick Stockfish check keeps its inaccuracies, mistakes and blunders about as frequent as theirs"
+        : `with a stricter Stockfish check than real ${imitates} players get (fewer mistakes, to play this strong)`;
+    note.textContent = `Measured in games: 100 points on this dial are 100 Elo of strength (bot games against `
+      + `Stockfish), anchored at 1500, and ${ui.dial.min}-${ui.dial.max} is the range the bot really plays. At `
+      + `${label} it imitates players rated about ${imitates}, ${how}.`;
+    return;
+  }
   if (ui.dial.guarded) {
     note.textContent = `Matched to real players: at ${label} the bot imitates players rated about ${label}, and a quick `
       + `Stockfish check keeps its inaccuracies, mistakes and blunders about as frequent as theirs (measured on real `
