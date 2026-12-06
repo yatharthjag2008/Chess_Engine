@@ -1522,3 +1522,26 @@ differences on Stockfish's scale at 50 ms a move, and the weakest measurement (p
 labels 800-1100 are the least certain. Off the fitted settings the bot no longer errs like the players it imitates:
 more often at the bottom, less often at the top. The test that would settle the anchor is rated games on Lichess.
 
+
+### Checking the calibrated dial with fresh games (2026-12-06)
+
+To check the labels independently, four of them played new games exactly as the website plays them (the calibrated
+dial, the label's rating imitated, the guard), against Stockfish 1320-2500 and each other: 460 games, 61 minutes
+(`reports/elo/laptop_64x6_best_model_dial_check/`). If the dial is right, a label should measure about
+1233 + (label - 1500) on Stockfish's scale (1233 is where the calibration put label 1500):
+
+| label | expected | measured | 95% interval | off by |
+|---:|---:|---:|---:|---:|
+| 1000 | 733 | 697 | 428 to 874 | -36 |
+| 1500 | 1233 | 1300 | 1169 to 1391 | +67 |
+| 2000 | 1733 | 1568 | 1468 to 1667 | -165 |
+| 2400 | 2133 | 2149 | 2030 to 2260 | +16 |
+
+The scale holds: rank correlation 1.00, 98 Elo of measured strength per 100 points on the dial, and 1000 to 2400
+spans 1452 Elo for a promised 1400. Three of four labels land inside their intervals, within 70 Elo. Label 2000 plays
+about 165 weaker than it says (its interval just misses): it sits at path 2569, between path 2500 (measured 1676)
+and 2700 (1842), and this run measured that stretch lower; the steps around it are uneven (1000 -> 1500 +603,
+1500 -> 2000 +268, 2000 -> 2400 +581 for promised 500/500/400). So the dial is right on average and at its ends,
+with an error of about 100-170 Elo possible at any one label, the size of the measurement noise; pooling this run's
+games into the calibration would even it out but would leave no independent check. The anchor and the scale
+(Stockfish's, not Lichess's) are still assumptions only rated games can test.
