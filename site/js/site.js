@@ -636,12 +636,17 @@ export function clockContext() {
   return { clock: ui.clock.left(mover) / 1000, oppClock: ui.clock.left(other) / 1000, base: ui.clock.base, increment: 0 };
 }
 
-/** The bot picks a move as often as players of its rating play it. */
+/** How the bot picks among the model's moves: likely moves favoured (temperature 0.5) and never one the model rates
+ *  under 5%. Temperature 1 picked such a move on 22% of moves, most of the bot's blunders, and matched the real
+ *  player's move less often (28% instead of 37.7% on held-out games; scripts/sampling_study.py). */
+export const SAMPLING = { temperature: 0.5, minProb: 0.05 };
+
+/** The bot picks a move the way players of its rating most often play. */
 export function botMove() {
   const c = ui.chess;
   const imitates = modelRating();
   const { moves, wdl } = ui.model.predict(c, imitates, { ...clockContext(), style: ui.style });
-  const choice = sampleMove(moves, 1, ui.random);
+  const choice = sampleMove(moves, SAMPLING.temperature, ui.random, { minProb: SAMPLING.minProb });
   makeMove(choice.uci);
   ui.last = { san: choice.san, uci: choice.uci, prob: choice.prob, candidates: moves, imitates };
   ui.thoughts[c.history().length] = ui.last;

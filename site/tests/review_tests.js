@@ -165,6 +165,7 @@ test("the coach estimates your rating when the game has none (the real model)", 
 });
 
 test("usage counts: a review and the coach are counted", async () => {
+  (await import("../js/analytics.js")).clearPending();   // earlier tests' counts are not this one's
   const sent = [];
   window.goatcounter = { count: (event) => sent.push(event.path) };
   try {

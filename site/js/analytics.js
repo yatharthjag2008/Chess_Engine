@@ -53,3 +53,11 @@ export function track(path, title = path) {
 export function pendingCount() {
   return pending.length;
 }
+
+/** For tests: forget the counts waiting for the script (so one test's actions do not show up in the next). */
+export function clearPending() {
+  pending.length = 0;
+  if (timer) clearTimeout(timer);
+  timer = null;
+  tries = 0;
+}

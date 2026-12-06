@@ -309,9 +309,11 @@ export async function loadStyle(name, base = "styles/") {
 }
 
 /** Pick a move: ``temperature`` 1 plays each move as often as the players do; lower favours the likeliest. */
-export function sampleMove(moves, temperature = 1, random = Math.random) {
+export function sampleMove(moves, temperature = 1, random = Math.random, { minProb = 0 } = {}) {
   if (!moves.length) return null;
-  const weights = moves.map((m) => Math.pow(m.prob, 1 / Math.max(temperature, 1e-3)));
+  // As chess_engine.bot.sampling: moves under `minProb` are dropped (the likeliest always stays), then temperature.
+  const best = moves.reduce((a, m) => (m.prob > a.prob ? m : a), moves[0]);
+  const weights = moves.map((m) => (m === best || m.prob >= minProb ? Math.pow(m.prob, 1 / Math.max(temperature, 1e-3)) : 0));
   const total = weights.reduce((a, b) => a + b, 0);
   let r = random() * total;
   for (let i = 0; i < moves.length; i++) {

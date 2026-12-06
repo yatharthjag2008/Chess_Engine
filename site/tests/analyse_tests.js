@@ -223,6 +223,7 @@ test("an opponent whose rating does not fit the moves is flagged, and left out o
 });
 
 test("usage counts: an estimate and a fetch are counted, the username never", async () => {
+  (await import("../js/analytics.js")).clearPending();   // earlier tests' counts are not this one's
   const sent = [];
   window.goatcounter = { count: (event) => sent.push(event.path) };
   try {

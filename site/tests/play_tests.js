@@ -1067,6 +1067,7 @@ test("the honest dial: measured strengths, and the bot imitates the players who 
 
 test("usage counts: games, results, hints and hand-overs, and nothing personal", async () => {
   site.ui.random = () => 0.5;
+  (await import("../js/analytics.js")).clearPending();   // earlier tests' counts are not this one's
   const sent = [];
   window.goatcounter = { count: (event) => sent.push(event.path) };
   try {
@@ -1083,6 +1084,31 @@ test("usage counts: games, results, hints and hand-overs, and nothing personal",
     assert(sent.every((p) => !/[A-Z]|\s/.test(p)), "short anonymous paths only");
   } finally {
     delete window.goatcounter;
+  }
+});
+
+test("the bot never plays a move the model rates under 5%, and favours likely ones", async () => {
+  equal(site.SAMPLING, { temperature: 0.5, minProb: 0.05 });
+  await site.newGame({ rating: 1500, color: "white" });
+  const model = site.ui.model;
+  const predict = model.predict.bind(model);
+  model.predict = (chess, rating, options) => {
+    const out = predict(chess, rating, options);
+    const legal = out.moves;                       // a made-up spread: 60%, 37%, then a 3% blunder
+    const fake = [{ ...legal[0], prob: 0.6 }, { ...legal[1], prob: 0.37 }, { ...legal[2], prob: 0.03 }];
+    return { ...out, moves: fake };
+  };
+  try {
+    site.ui.random = () => 0.9999;                  // the draw that would land on the last, rarest move
+    await site.play("e2e4");
+    const bot = site.ui.last;
+    assert(bot.prob >= 0.05, `the bot played a ${(bot.prob * 100).toFixed(0)}% move`);
+    site.ui.random = () => 0.5;
+    await site.newGame({ rating: 1500, color: "white" });
+    await site.play("d2d4");
+    equal(site.ui.last.prob, 0.6, "a middle draw: the favourite, now that likely moves count more");
+  } finally {
+    model.predict = predict;
   }
 });
 

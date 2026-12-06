@@ -68,6 +68,11 @@ test("sampling follows the probabilities", () => {
   equal(sampleMove(moves, 1, () => 0.9).uci, "b");
   equal(sampleMove(moves, 0.01, () => 0.9).uci, "a", "a low temperature keeps to the likeliest");
   equal(sampleMove([], 1), null);
+  const spread = [{ uci: "a", prob: 0.6 }, { uci: "b", prob: 0.38 }, { uci: "c", prob: 0.02 }];
+  equal(sampleMove(spread, 1, () => 0.999).uci, "c", "without a minimum, a 2% move can be picked");
+  equal(sampleMove(spread, 1, () => 0.999, { minProb: 0.05 }).uci, "b", "with a 5% minimum it never is");
+  equal(sampleMove([{ uci: "x", prob: 0.03 }, { uci: "y", prob: 0.02 }], 1, () => 0.999, { minProb: 0.05 }).uci, "x",
+        "the likeliest move always stays");
 });
 
 run();
