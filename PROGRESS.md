@@ -1476,6 +1476,19 @@ The local app, the terminal game and the Lichess bot use the same fit (`bot.guar
 difficulty is followed) the bot takes the fitted carefulness and guard, with one Stockfish judge shared by all games
 and closed with the app. A temperature you set yourself is kept, still guarded; `--no-guard` (play.py,
 lichess_bot.py) or `bot.guard: false` turns it off, and without Stockfish it is off with a message. Measured on this
-laptop, the guard adds about 20-170 ms to a bot move (more candidates to judge at low ratings). Not yet measured: the
-guarded bot's strength against Stockfish.
+laptop, the guard adds about 20-170 ms to a bot move (more candidates to judge at low ratings).
+
+**The guarded bot's strength against Stockfish** (`elo_validation.py --guard`, `reports/elo/..._guarded`; the same
+setup as the earlier runs: Stockfish 1320/1600/1900 at 50 ms a move, 20 games a pairing, neighbours too; 460 games,
+82 minutes):
+
+| dial | 900 | 1200 | 1500 | 1800 | 2100 | 2300 |
+|---|---:|---:|---:|---:|---:|---:|
+| measured (Stockfish scale) | 1081 | 1230 | 1227 | 1270 | 1559 | 1562 |
+| ladder without the guard | 791 (800) | 979 (1100) | 1009 (1400) | 1093 (1700) | 1117 (2000) | 1143 (2300) |
+
+The guard makes every setting stronger, the top by about 400 points, and the order holds (rank correlation 0.94,
+34 Elo per 100 dial points), but in two plateaus: 1200-1800 play alike (intervals about +-90), and so do 2100 and
+2300. The measured numbers are on Stockfish's scale, not Lichess's, so they are for comparing settings, not for
+reading off a Lichess rating.
 
