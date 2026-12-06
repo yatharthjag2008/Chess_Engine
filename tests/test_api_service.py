@@ -12,9 +12,15 @@ from chess_engine.config import Config
 from bot_helpers import small_predictor
 
 
+def no_guard(cfg):
+    """The config without the blunder guard: these tests are about the service, and a guard would start a real
+    Stockfish that nothing closes."""
+    return cfg.model_copy(update={"bot": cfg.bot.model_copy(update={"guard": False})})
+
+
 @pytest.fixture(scope="module")
 def service(default_config: Config) -> GameService:
-    return GameService(small_predictor(), default_config)
+    return GameService(small_predictor(), no_guard(default_config))
 
 
 def test_new_game_as_white(service: GameService) -> None:
@@ -83,7 +89,7 @@ class FakeTime:
 
 def test_timed_game_clocks_and_flag(default_config: Config) -> None:
     now = FakeTime()
-    service = GameService(small_predictor(), default_config, now=now)
+    service = GameService(small_predictor(), no_guard(default_config), now=now)
     session = service.create(NewGameRequest(time_control="1+2", seed=4))
     state = service.state(session)
     assert state.clock.white == 60 and state.clock.black == 60 and state.clock.running is None
@@ -134,7 +140,7 @@ def test_a_game_with_hints_is_unrated_and_says_so_in_the_pgn(service: GameServic
 
 @pytest.fixture()
 def adaptive_service(default_config: Config, tmp_path) -> GameService:
-    return GameService(small_predictor(), default_config,
+    return GameService(small_predictor(), no_guard(default_config),
                        profiles=ProfileStore(tmp_path / "adaptive.json", default_config.adaptive))
 
 
@@ -174,7 +180,7 @@ class LosingBotPredictor:
 
 def test_live_mode_raises_the_rating_and_records_the_result(default_config: Config, tmp_path) -> None:
     profiles = ProfileStore(tmp_path / "a.json", default_config.adaptive)
-    service = GameService(LosingBotPredictor(), default_config, profiles=profiles)
+    service = GameService(LosingBotPredictor(), no_guard(default_config), profiles=profiles)
     session = service.create(NewGameRequest(rating=1500, adaptive="live", your_rating=1500, seed=1))
     a = default_config.adaptive
     for _ in range(a.live_after + 1):            # we play the first legal move; the bot "is losing" every time

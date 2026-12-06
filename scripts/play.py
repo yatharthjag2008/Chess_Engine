@@ -66,6 +66,7 @@ def main(argv: list[str] | None = None, read=input, write=print) -> int:
                         help="hints allowed in the game (default: hints.limit in the config; 0 = none)")
     args = parser.parse_args(argv)
 
+    guard = None
     try:
         cfg = load_config(args.config)
         base = sampling_from_config(cfg.bot)
@@ -94,6 +95,8 @@ def main(argv: list[str] | None = None, read=input, write=print) -> int:
             weight = blend_weight(style.games, cfg.style)
             bot.predictor = StylePredictor(bot.predictor, adapter, weight, style)
     except (ConfigError, BotError, StyleError, ValueError) as exc:
+        if guard is not None:
+            guard.close()
         print(f"error: {exc}", file=sys.stderr)
         return 1
 
@@ -132,6 +135,8 @@ def main(argv: list[str] | None = None, read=input, write=print) -> int:
     finally:
         if engine is not None:
             engine.analyzer.close()
+        if guard is not None:
+            guard.close()          # its Stockfish (an open engine keeps Python from exiting)
 
     if args.save_pgn and game.sans:
         path = Path(args.save_pgn)

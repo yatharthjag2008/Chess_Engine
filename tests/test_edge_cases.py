@@ -13,9 +13,15 @@ from chess_engine.bot.adaptive import ProfileStore
 from chess_engine.config import Config
 
 
+def no_guard(cfg):
+    """The config without the blunder guard: these tests are about the service, and a guard would start a real
+    Stockfish that nothing closes."""
+    return cfg.model_copy(update={"bot": cfg.bot.model_copy(update={"guard": False})})
+
+
 @pytest.fixture()
 def service(default_config: Config, tmp_path) -> GameService:
-    return GameService(small_predictor(), default_config,
+    return GameService(small_predictor(), no_guard(default_config),
                        profiles=ProfileStore(tmp_path / "a.json", default_config.adaptive))
 
 
