@@ -1031,36 +1031,41 @@ test("styles: the Style choice appears when the site has some, and the bot plays
   assert($("style-field").hidden);
 });
 
-test("the honest dial: measured strengths, and the bot imitates the players who play that well", async () => {
+test("the honest dial: measured strengths, and stronger settings imitate stronger players more carefully", async () => {
   site.ui.random = () => 0.5;
   site.setDial(DIAL);
-  equal([$("rating").min, $("rating").max], ["1100", "1750"]);
-  $("rating").value = "1600";
+  const [low, high] = [DIAL.min, DIAL.max];
+  equal([$("rating").min, $("rating").max], [String(low), String(high)]);
+  assert(site.ui.dial.ladder, "a strength ladder: each step has its own carefulness");
+  const mid = Math.round((low + high) / 100) * 50;
+  $("rating").value = String(mid);
   $("rating").dispatchEvent(new Event("input"));
-  equal($("rating-value").textContent, "1600");
-  assert($("dial-note").textContent.includes("1100-1750 is the range the bot really plays"), $("dial-note").textContent);
-  assert($("dial-note").textContent.endsWith("At 1600 it imitates players rated about 1640."), $("dial-note").textContent);
-  equal([site.modelRating(1100), site.modelRating(1500), site.modelRating(1700), site.modelRating(1750)], [1106, 1500, 2156, 2288]);
+  equal($("rating-value").textContent, String(mid));
+  assert($("dial-note").textContent.includes(`${low}-${high} is the range the bot really plays`), $("dial-note").textContent);
+  assert(/At \d+ it imitates players rated about \d+, picking /.test($("dial-note").textContent), $("dial-note").textContent);
+  // Stronger on the dial: imitating stronger players, and picking more carefully.
+  const steps = [low, mid, high].map((label) => site.ui.dial.settingsFor(label));
+  assert(steps[0].input <= steps[1].input && steps[1].input <= steps[2].input, JSON.stringify(steps));
+  assert(steps[0].temperature >= steps[1].temperature && steps[1].temperature >= steps[2].temperature, JSON.stringify(steps));
+  equal(site.samplingFor(high), { temperature: steps[2].temperature, minProb: steps[2].minProb });
   const model = site.ui.model;
   const predict = model.predict.bind(model);
   const asked = [];
   model.predict = (chess, rating, options) => { asked.push(rating); return predict(chess, rating, options); };
   try {
-    await site.newGame({ rating: 1700, color: "white" });
+    await site.newGame({ rating: high, color: "white" });
     await site.play("e2e4");
   } finally {
     model.predict = predict;
   }
-  equal(asked, [2156], "the model imitates 2156-rated players to play at strength 1700");
-  equal($("top-name").textContent, "Bot 1700");
-  assert($("thinking-caption").textContent.includes("players rated about 2156 chose (the bot plays at strength 1700"),
-         $("thinking-caption").textContent);
-  assert(site.pgn().includes('[BotImitates "2156"]'));
-  await site.newGame({ rating: 2300, color: "white" });
-  equal(site.ui.rating, 1750, "only strengths the bot can play");
-  site.resetProfile(2100);
+  equal(asked, [steps[2].input], "the model imitates the players the dial says");
+  equal($("top-name").textContent, `Bot ${high}`);
+  assert(site.pgn().includes(`[BotImitates "${steps[2].input}"]`));
+  await site.newGame({ rating: 3000, color: "white" });
+  equal(site.ui.rating, high, "only strengths the bot can play");
+  site.resetProfile(2600);
   await site.newGame({ rating: 1500, color: "white", difficulty: "between" });
-  equal(site.ui.rating, 1750, "Follow my level stays within the dial too");
+  equal(site.ui.rating, high, "Follow my level stays within the dial too");
   site.setDial(null);
   equal([$("rating").min, $("rating").max], ["800", "2400"]);
 });

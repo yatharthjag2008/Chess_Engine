@@ -12,6 +12,13 @@ played alike, and 2000 measured no stronger than 1700. The dial's *labels* shoul
 3. a label is turned back into the input that plays at that strength (the lowest one, where several play alike).
 
 So the dial only offers the strengths the bot can actually play, and steps on it are real Elo steps.
+
+**A strength ladder.** Careful sampling (a low temperature and a minimum probability) stops the bot's blunders but
+makes every rating play alike, so the dial also sets carefulness: each measured step of a ladder run
+(``elo_validation.py --ladder``) has its own temperature and minimum probability, and a chosen strength gets the
+input, temperature and minimum interpolated between the steps around it (:meth:`DialCalibration.settings_for`).
+The labels keep the scale of the plain dial: ``anchor_strength`` is what the input 1500 measured with temperature 1
+(the plain dial's anchor), taken from that run.
 """
 
 from __future__ import annotations
@@ -51,12 +58,15 @@ class DialPoint:
     high: float
     fitted: float         # after isotonic regression
     label: float          # what the dial shows for it
+    temperature: float | None = None    # a ladder step's own sampling (None: the plain dial's)
+    min_prob: float | None = None
 
 
 @dataclass(frozen=True)
 class DialCalibration:
     points: list[DialPoint]               # by input
     anchor: int = 1500                    # this input keeps this label
+    anchor_strength: float | None = None  # a ladder: the measured strength that gets the label `anchor`
 
     @property
     def inputs(self) -> np.ndarray:
@@ -83,6 +93,27 @@ class DialCalibration:
         t = (label - labels[i - 1]) / (labels[i] - labels[i - 1])
         return int(round(inputs[i - 1] + t * (inputs[i] - inputs[i - 1])))
 
+    def settings_for(self, label: float) -> dict:
+        """A ladder's settings for strength ``label``: the input, temperature and minimum probability, each
+        interpolated between the two steps around it (the ends beyond the range; the lower step on a plateau)."""
+        labels = self.labels
+        points = self.points
+        if label <= labels[0] or len(points) == 1:
+            i, t = 0, 0.0
+        elif label >= labels[-1]:
+            i, t = len(points) - 2, 1.0
+        else:
+            j = int(np.searchsorted(labels, label, side="left"))
+            if labels[j] == label:
+                i, t = (j - 1, 1.0) if j > 0 else (0, 0.0)
+            else:
+                i, t = j - 1, (label - labels[j - 1]) / (labels[j] - labels[j - 1])
+        a, b = points[i], points[min(i + 1, len(points) - 1)]
+        mix = lambda x, y: x + t * (y - x)   # noqa: E731
+        temperature = mix(a.temperature, b.temperature) if a.temperature is not None else None
+        min_prob = mix(a.min_prob, b.min_prob) if a.min_prob is not None else None
+        return {"input": int(round(mix(a.input, b.input))), "temperature": temperature, "min_prob": min_prob}
+
     def range(self, step: int = 50) -> tuple[int, int]:
         """The labels the dial offers: the measured range, rounded inwards to ``step``."""
         low = int(np.ceil(self.labels[0] / step) * step)
@@ -91,13 +122,18 @@ class DialCalibration:
 
     def to_dict(self, step: int = 50) -> dict:
         low, high = self.range(step)
-        return {"anchor": self.anchor, "step": step, "min": low, "max": high,
-                "points": [asdict(p) for p in self.points]}
+        out = {"anchor": self.anchor, "step": step, "min": low, "max": high,
+               "points": [asdict(p) for p in self.points]}
+        if self.anchor_strength is not None:
+            out["anchor_strength"] = self.anchor_strength
+        return out
 
 
-def calibrate(bots: Sequence[dict], anchor: int = 1500) -> DialCalibration:
+def calibrate(bots: Sequence[dict], anchor: int = 1500, ladder: Sequence[dict] | None = None,
+              anchor_strength: float | None = None) -> DialCalibration:
     """The calibration from the validation's per-setting results (``results.json``'s ``bots``: dial, measured,
-    interval); each measurement weighs by its precision (from its 95% interval)."""
+    interval); each measurement weighs by its precision (from its 95% interval). For a ladder run, ``ladder``
+    (``results.json``'s ``setup.ladder``) gives each step's sampling and ``anchor_strength`` the label scale."""
     rows = sorted(bots, key=lambda b: b["dial"])
     if len(rows) < 2:
         raise ValueError("need at least two measured settings")
@@ -105,15 +141,35 @@ def calibrate(bots: Sequence[dict], anchor: int = 1500) -> DialCalibration:
     sds = [max((b["interval"][1] - b["interval"][0]) / 3.92, 1.0) for b in rows]
     fitted = isotonic(measured, [1 / sd**2 for sd in sds])
     inputs = np.array([b["dial"] for b in rows], dtype=np.float64)
-    if not inputs[0] <= anchor <= inputs[-1]:
-        raise ValueError(f"the anchor {anchor} is outside the measured settings")
-    at_anchor = float(np.interp(anchor, inputs, fitted))
-    points = [DialPoint(int(b["dial"]), m, float(b["interval"][0]), float(b["interval"][1]), f,
-                        anchor + f - at_anchor) for b, m, f in zip(rows, measured, fitted)]
-    return DialCalibration(points, anchor)
+    steps = {int(s["rating"]): s for s in (ladder or [])}
+    if ladder is not None:
+        if anchor_strength is None:
+            raise ValueError("a ladder needs anchor_strength (the plain dial's measured strength at the anchor)")
+        if set(steps) != {int(b["dial"]) for b in rows}:
+            raise ValueError("the ladder's steps do not match the measured settings")
+        at_anchor = float(anchor_strength)
+    else:
+        if not inputs[0] <= anchor <= inputs[-1]:
+            raise ValueError(f"the anchor {anchor} is outside the measured settings")
+        at_anchor = float(np.interp(anchor, inputs, fitted))
+    points = []
+    for b, m, f in zip(rows, measured, fitted):
+        step = steps.get(int(b["dial"]))
+        points.append(DialPoint(int(b["dial"]), m, float(b["interval"][0]), float(b["interval"][1]), f,
+                                anchor + f - at_anchor,
+                                float(step["temperature"]) if step else None, float(step["min_prob"]) if step else None))
+    return DialCalibration(points, anchor, float(anchor_strength) if ladder is not None else None)
 
 
-def load_calibration(results_path: str | Path, anchor: int = 1500) -> DialCalibration:
-    """The calibration from an Elo-dial validation's ``results.json``."""
+def anchor_strength_of(results_path: str | Path, anchor: int = 1500) -> float:
+    """What the input ``anchor`` measured in a plain (temperature 1) run: the strength that keeps its label."""
+    return float(np.interp(anchor, load_calibration(results_path, anchor).inputs,
+                           [p.fitted for p in load_calibration(results_path, anchor).points]))
+
+
+def load_calibration(results_path: str | Path, anchor: int = 1500,
+                     anchor_strength: float | None = None) -> DialCalibration:
+    """The calibration from an Elo-dial validation's ``results.json`` (a ladder run needs ``anchor_strength``)."""
     data = json.loads(Path(results_path).read_text(encoding="utf-8"))
-    return calibrate(data["bots"], anchor)
+    ladder = data.get("setup", {}).get("ladder")
+    return calibrate(data["bots"], anchor, ladder, anchor_strength if ladder else None)

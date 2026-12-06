@@ -54,6 +54,12 @@ export function modelRating(label = ui.rating) {
   return ui.dial.inputFor(label);
 }
 
+/** How carefully the bot picks at strength `label`: the ladder dial's temperature and minimum, else SAMPLING. */
+export function samplingFor(label = ui.rating) {
+  const s = ui.dial.settingsFor(label);
+  return s ? { temperature: s.temperature, minProb: s.minProb } : SAMPLING;
+}
+
 /** Adaptive difficulty within the strengths the bot can play. */
 function adaptiveCfg() {
   return { ...ADAPTIVE, minRating: ui.dial.min, maxRating: ui.dial.max };
@@ -80,9 +86,12 @@ function renderDialNote() {
     return;
   }
   const label = Number($("rating").value);
+  const s = ui.dial.settingsFor(label);
+  const care = !s ? "" : s.temperature >= 0.85 ? ", picking loosely (more mistakes, like a beginner)"
+    : s.temperature >= 0.5 ? ", picking fairly carefully" : ", picking carefully (its likeliest moves)";
   note.textContent = `Measured strength: steps on this dial are measured Elo steps (bot games against Stockfish), `
     + `anchored at 1500, and ${ui.dial.min}-${ui.dial.max} is the range the bot really plays. At ${label} it `
-    + `imitates players rated about ${Math.round(modelRating(label) / 10) * 10}.`;
+    + `imitates players rated about ${Math.round(modelRating(label) / 10) * 10}${care}.`;
 }
 
 /** "Ann: style, 120 games" / "me: ghost, games up to 2025-05-31". */
@@ -646,7 +655,8 @@ export function botMove() {
   const c = ui.chess;
   const imitates = modelRating();
   const { moves, wdl } = ui.model.predict(c, imitates, { ...clockContext(), style: ui.style });
-  const choice = sampleMove(moves, SAMPLING.temperature, ui.random, { minProb: SAMPLING.minProb });
+  const sampling = samplingFor();
+  const choice = sampleMove(moves, sampling.temperature, ui.random, { minProb: sampling.minProb });
   makeMove(choice.uci);
   ui.last = { san: choice.san, uci: choice.uci, prob: choice.prob, candidates: moves, imitates };
   ui.thoughts[c.history().length] = ui.last;

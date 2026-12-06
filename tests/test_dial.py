@@ -58,7 +58,33 @@ def test_the_committed_dial_is_what_the_script_builds(tmp_path) -> None:
     out = tmp_path / "dial.json"
     messages: list[str] = []
     assert module.main(["--out", str(out)], write=messages.append) == 0
-    assert messages[0].startswith("dial 1100-1750 (anchor 1500)")
+    assert messages[0].startswith("dial ") and "(anchor 1500)" in messages[0]
     committed = json.loads((ROOT / "site" / "data" / "dial.json").read_text(encoding="utf-8"))
     assert json.loads(out.read_text(encoding="utf-8")) == committed
     assert [p["input"] for p in committed["points"]] == [800, 1100, 1400, 1700, 2000, 2300]
+    temperatures = [p["temperature"] for p in committed["points"]]
+    assert temperatures == sorted(temperatures, reverse=True), "stronger steps pick more carefully"
+    labels = [p["label"] for p in committed["points"]]
+    assert labels == sorted(labels) and committed["min"] < committed["max"]
+    assert 600 < committed["anchor_strength"] < 900, "the plain dial's measured strength at 1500 sets the scale"
+
+
+def test_a_ladder_sets_carefulness_with_strength_on_the_plain_dials_scale() -> None:
+    bots = _bots([300, 500, 700, 900, 1000, 1100])
+    ladder = [{"rating": r, "temperature": t, "min_prob": m} for r, t, m in
+              [(800, 1.0, 0.02), (1100, 0.85, 0.03), (1400, 0.7, 0.04), (1700, 0.55, 0.05), (2000, 0.4, 0.05),
+               (2300, 0.25, 0.05)]]
+    c = calibrate(bots, ladder=ladder, anchor_strength=700)
+    assert [round(p.label) for p in c.points] == [1100, 1300, 1500, 1700, 1800, 1900], "1500 + measured - 700"
+    assert c.points[0].temperature == 1.0 and c.points[-1].min_prob == 0.05
+    s = c.settings_for(1600)                     # halfway between the 1400 and 1700 steps
+    assert s["input"] == 1550 and abs(s["temperature"] - 0.625) < 1e-9 and abs(s["min_prob"] - 0.045) < 1e-9
+    assert c.settings_for(1500) == {"input": 1400, "temperature": 0.7, "min_prob": 0.04}
+    assert c.settings_for(500)["input"] == 800 and c.settings_for(5000)["input"] == 2300, "the ends"
+    d = c.to_dict()
+    assert d["anchor_strength"] == 700 and d["points"][2]["temperature"] == 0.7 and (d["min"], d["max"]) == (1100, 1900)
+    with pytest.raises(ValueError, match="anchor_strength"):
+        calibrate(bots, ladder=ladder)
+    with pytest.raises(ValueError, match="do not match"):
+        calibrate(bots, ladder=ladder[:3], anchor_strength=700)
+
