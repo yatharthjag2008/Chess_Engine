@@ -108,6 +108,34 @@ class StockfishAnalyzer:
         self._cache[key] = result
         return result
 
+    def move_values(self, board: chess.Board, moves: Sequence[chess.Move]) -> tuple[int, dict[str, int]]:
+        """The best evaluation of ``board`` and the value of each of ``moves`` (centipawns, the side to move's view),
+        at this analyzer's depth: one search for the best, one limited to ``moves`` (for the blunder guard)."""
+        if not moves:
+            raise ValueError("no moves to judge")
+        if finished_eval(board) is not None or not any(board.legal_moves):
+            raise ValueError("the game is over")
+        engine = self._get()
+        limit = chess.engine.Limit(depth=self.depth)
+        best = engine.analyse(board, limit)
+        best_cp = score_to_cp(best["score"].pov(board.turn))
+        infos = engine.analyse(board, limit, multipv=len(moves), root_moves=list(moves))
+        if isinstance(infos, dict):
+            infos = [infos]
+        values: dict[str, int] = {}
+        for info in infos:
+            pv = info.get("pv") or []
+            if pv and info.get("score") is not None:
+                values[pv[0].uci()] = score_to_cp(info["score"].pov(board.turn))
+        for move in moves:                      # a move the limited search did not report: judge it on its own
+            if move.uci() not in values:
+                after = board.copy(stack=False)
+                after.push(move)
+                done = finished_eval(after)
+                values[move.uci()] = -(done if done is not None else
+                                       score_to_cp(engine.analyse(after, limit)["score"].pov(after.turn)))
+        return max(best_cp, max(values.values())), values
+
     def close(self) -> None:
         if self._engine is not None:
             self._engine.quit()

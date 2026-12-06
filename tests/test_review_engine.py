@@ -47,3 +47,16 @@ def test_real_stockfish_lines(stockfish) -> None:
         black.push_san("e5")
         black.push_san("g4")
         assert engine.analyse(black).best.san == "Qh4#"                 # Black to move: its own view
+
+
+@pytest.mark.stockfish
+def test_real_stockfish_move_values(stockfish) -> None:
+    """The blunder guard's judge: the best value, and the value of each move asked about."""
+    with StockfishAnalyzer(stockfish.path, depth=10, multipv=1) as engine:
+        board = chess.Board("6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1")
+        moves = [chess.Move.from_uci(u) for u in ("d1d8", "h2h3", "d1d2")]
+        best, values = engine.move_values(board, moves)
+        assert best >= MATE_CP - 1 and values["d1d8"] >= MATE_CP - 1
+        assert set(values) == {"d1d8", "h2h3", "d1d2"} and values["h2h3"] < MATE_CP - 1000
+        with pytest.raises(ValueError, match="no moves"):
+            engine.move_values(board, [])

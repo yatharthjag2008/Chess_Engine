@@ -20,6 +20,7 @@ Writes reports/accuracy/<model>/results.json and report.md.
 from __future__ import annotations
 
 import argparse
+import gzip
 import json
 import multiprocessing as mp
 import sys
@@ -132,6 +133,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--positions", type=int, default=800, help="positions per rating band")
     parser.add_argument("--workers", type=int, default=max(1, min(6, (mp.cpu_count() or 2) - 2)))
     parser.add_argument("--out", default=None)
+    parser.add_argument("--save", action="store_true",
+                        help="also keep every position's numbers (positions.jsonl.gz), for calibrating the blunder guard")
     args = parser.parse_args(argv)
     cfg = load_config(args.config)
     predictor = load_model(cfg.bot.model).predictor()
@@ -189,6 +192,13 @@ def main(argv: list[str] | None = None) -> int:
     results = {"split": args.split, "depth": DEPTH, "model": str(cfg.bot.model), "settings": SETTINGS, "bands": rows}
     out = Path(args.out) if args.out else ROOT / "reports" / "accuracy" / Path(cfg.bot.model).parent.name
     out.mkdir(parents=True, exist_ok=True)
+    if args.save:              # per position: the model's moves and probabilities, Stockfish's values (aggregate data,
+        # derived from Lichess's CC0 games, so it may be kept); written next to the report, not into the site
+        with gzip.open(out / f"positions_{args.split}.jsonl.gz", "wt", encoding="utf-8") as f:
+            for pos, j in zip(positions, judged):
+                f.write(json.dumps({"band": pos["band"], "elo": pos["elo"], "played": pos["played"],
+                                    "moves": pos["moves"][:40], "probs": [round(x, 6) for x in pos["probs"][:40]],
+                                    "best": j["best"], "values": j["values"]}) + "\n")
     (out / "results.json").write_text(json.dumps(results, indent=1) + "\n", encoding="utf-8")
     text = render(results)
     (out / "report.md").write_text(text, encoding="utf-8")

@@ -23,6 +23,7 @@ from pathlib import Path
 import chess
 import numpy as np
 
+from chess_engine.bot.guard import GuardSettings, guarded_probabilities
 from chess_engine.bot.sampling import SamplingSettings, adjust_probabilities, sample_index
 from chess_engine.config import BotConfig, Config, RatingsConfig
 from chess_engine.model.inference import MovePredictor, MoveProbability, load_model
@@ -70,14 +71,18 @@ class BotPlayer:
         rating: The rating the bot imitates.
         sampling: How to pick among the model's moves (default: exactly as often as humans do).
         seed: Seed for reproducible move choices (None = different every game).
+        guard / judge: The blunder guard (chess_engine.bot.guard) and what judges the moves for it (anything with
+            ``move_values(board, moves)``, e.g. a StockfishAnalyzer); without both, no guard.
     """
 
     def __init__(self, predictor: MovePredictor, rating: int, sampling: SamplingSettings | None = None,
-                 seed: int | None = None) -> None:
+                 seed: int | None = None, guard: GuardSettings | None = None, judge=None) -> None:
         self.predictor = predictor
         self.rating = check_rating(rating)
         self.sampling = sampling or SamplingSettings()
         self.rng = np.random.default_rng(seed)
+        self.guard = guard
+        self.judge = judge
 
     @property
     def bucket(self) -> str:
@@ -123,6 +128,11 @@ class BotPlayer:
             only = candidates[0]
             return BotMove(only.move, only.san, only.prob, 1.0, candidates, prediction.wdl)
         play = adjust_probabilities(np.array([c.prob for c in candidates]), self.sampling)
+        if self.guard is not None and self.judge is not None and not self.guard.off:
+            possible = [c.move for c, p in zip(candidates, play) if p > 0]
+            if len(possible) > 1:
+                best_cp, values = self.judge.move_values(board, possible)
+                play = guarded_probabilities([c.move.uci() for c in candidates], play, best_cp, values, self.guard)
         index = sample_index(play, self.rng)
         chosen = candidates[index]
         return BotMove(chosen.move, chosen.san, chosen.prob, float(play[index]), candidates, prediction.wdl)
