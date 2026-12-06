@@ -1492,3 +1492,33 @@ The guard makes every setting stronger, the top by about 400 points, and the ord
 2300. The measured numbers are on Stockfish's scale, not Lichess's, so they are for comparing settings, not for
 reading off a Lichess rating.
 
+## The dial calibrated to game strength (2026-12-06)
+
+The guarded dial matched real players move by move, but not in games: 1200-1800 played alike against Stockfish,
+and so did 2100 and 2300, because real players' accuracy barely differs across ratings (about 84.5% to 90%), so
+matching it does not separate their strengths. The project's rating estimator could not judge this: it scores
+moves with the same model the bot samples from, so it would mostly report back the rating the bot imitates.
+
+`scripts/calibrate_dial.py` measures strength instead. A **strength path** runs from looser than the fitted 900
+setting with no guard (positions 500, 700: imitating 900 players), through the per-move fitted settings (900-2300,
+now written by `fit_guard.py` to `reports/accuracy/<model>/fitted_dial.json`), to ever stricter settings whose guard
+keeps no errors (2500-2900: imitating 2300 players). Each new path bot played Stockfish (1320-2500) and its path
+neighbours, 20 games a pairing, and the guarded run's 460 games were reused (840 games, 2 hours 4 minutes):
+
+| path position | 500 | 700 | 900 | 1200 | 1500 | 1800 | 2100 | 2300 | 2500 | 2700 | 2900 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| measured | 416 | 887 | 1104 | 1237 | 1230 | 1271 | 1558 | 1555 | 1676 | 1842 | 2144 |
+| label | 683 | 1153 | 1370 | 1500 | 1500 | 1537 | 1823 | 1823 | 1943 | 2108 | 2410 |
+
+The measurements, made non-decreasing, give the labels: the fitted 1500 setting keeps 1500 and every other label is
+1500 plus the measured Elo difference. The website's dial (`site/data/dial.json`) now runs 800-2400, each label
+playing at the lowest path position with that strength: 800-1100 imitate 900 players more loosely than they play,
+with no blunder check (the guarded 900 setting turned out to play like 1370); 1400-1800 run through the fitted
+settings (skipping the plateau); 1900-2400 imitate 2300 players with an ever stricter guard. The local app, the
+terminal game and the Lichess bot read the same dial, and a label's rating imitated (`input`) now reaches the model.
+
+What this does not settle: the anchor (1500 = the fitted 1500 setting) is an assumption, the steps are Elo
+differences on Stockfish's scale at 50 ms a move, and the weakest measurement (path 500: 78 to 594) is wide, so
+labels 800-1100 are the least certain. Off the fitted settings the bot no longer errs like the players it imitates:
+more often at the bottom, less often at the top. The test that would settle the anchor is rated games on Lichess.
+
