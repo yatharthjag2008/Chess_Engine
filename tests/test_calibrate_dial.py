@@ -42,8 +42,17 @@ def test_only_new_games_are_scheduled() -> None:
     script = _script()
     keys = {p.key for p in script.new_pairings()}
     assert "bot:900 vs bot:1200" not in keys and "bot:900 vs sf:1320" not in keys      # the guarded run has these
-    assert {"bot:700 vs bot:900", "bot:2300 vs bot:2500", "bot:2700 vs bot:2900", "bot:500 vs sf:1320",
-            "bot:2900 vs sf:2500"} <= keys
+    assert {"bot:700 vs bot:900", "bot:2300 vs bot:2400", "bot:2800 vs bot:2900", "bot:500 vs sf:1320",
+            "bot:2900 vs sf:2500", "bot:1800 vs bot:1950", "bot:2600 vs sf:2200"} <= keys
+    assert "bot:2500 vs bot:2700" not in keys, "a position added between them: neighbours are the new pairs"
+
+
+def test_check_games_count_at_the_path_positions_their_labels_played() -> None:
+    script = _script()
+    record = {"pairing": "bot:2000 vs sf:1600", "white_key": "sf:1600", "black_key": "bot:2000", "result": "0-1"}
+    moved = script.on_path([record], {2000: 2569})[0]
+    assert (moved["pairing"], moved["white_key"], moved["black_key"]) == ("bot:2569 vs sf:1600", "sf:1600", "bot:2569")
+    assert moved["result"] == "0-1" and record["pairing"] == "bot:2000 vs sf:1600", "the original is left alone"
 
 
 def test_the_dial_spaces_labels_by_measured_strength() -> None:
