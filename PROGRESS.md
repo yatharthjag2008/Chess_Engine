@@ -1545,3 +1545,21 @@ and 2700 (1842), and this run measured that stretch lower; the steps around it a
 with an error of about 100-170 Elo possible at any one label, the size of the measurement noise; pooling this run's
 games into the calibration would even it out but would leave no independent check. The anchor and the scale
 (Stockfish's, not Lichess's) are still assumptions only rated games can test.
+
+### Measuring the dial on Lichess: the tool (2026-12-06)
+
+The Stockfish games leave the anchor and the scale open; only Lichess ratings can settle them. The project's
+Lichess bot only answered challenges, so `scripts/lichess_strength.py` (with
+`chess_engine.eval.lichess_strength`) now sends them: for each dial label (1000, 1500, 2000, 2400 by default) the
+BOT account challenges established bots online rated within 150 of the label (at least 500 blitz games, not
+provisional, those played least so far first) to rated 3+2 games, playing as the website does, until each label
+has 20 counted games. Each label's performance rating (the rating at which its results against the opponents'
+Lichess ratings are what Elo expects, with one virtual draw so a perfect score stays finite, and a bootstrap
+interval) then says where it plays on Lichess. The client gained `challenge`, `challenge_status`,
+`cancel_challenge` and `online_bots`, and a game now returns a record of who won. Tested against a fake Lichess;
+not yet run, because it needs a BOT account and its token (`bot:play` and `challenge:read` scopes).
+
+On 2026-12-06 about 250 established bots were online across 800-2800 in blitz, enough near every label. Their
+ratings come from a pool that is mostly bots: the Maia bots, which imitate humans of 1100, 1500 and 1900, were
+rated about 1390, 1470 and 1680 there, so that pool squeezes human ratings together and the result is the closest
+scale to Lichess players, not exactly theirs.

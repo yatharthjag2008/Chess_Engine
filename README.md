@@ -55,7 +55,7 @@ estimation, free game review, and a "your level vs. next level" coach.
 | 8 | Style imitation: the bot plays like a specific player | `scripts/train_style.py`, then Style in the browser | [Styles and ghosts](#styles-and-ghosts) |
 | 9 | Ghost mode: play yourself as you were up to a date | `scripts/train_style.py --until 2025-05-31` | [Styles and ghosts](#styles-and-ghosts) |
 | 10 | Import games from Lichess and Chess.com | the Review page, or `scripts/import_games.py` | [Import your games](#import-your-games) |
-| 11 | Play on Lichess as a BOT account (optional) | `scripts/lichess_bot.py` | [DEPLOY.md](DEPLOY.md#4-on-lichess-optional) |
+| 11 | Play on Lichess as a BOT account (optional); measure the dial there | `scripts/lichess_bot.py`, `scripts/lichess_strength.py` | [DEPLOY.md](DEPLOY.md#4-on-lichess-optional) |
 
 ## Results at a glance
 
@@ -67,7 +67,7 @@ from one month of Lichess blitz). Each row links to the full report or to the st
 | Does it predict the human move? | **41.7%** top-1 / 79.6% top-5 on 172k held-out positions; Stockfish's best move 37.6%, the most common move 12.6%, random 6.3% ([report](reports/eval/laptop_64x6_best_model/report.md)) |
 | Is it better than Stockfish at imitating people? | yes below 2000: +9 to +10 points at 800-1199, a tie around 2000 |
 | Does the rating dial change its strength? | yes, in steps: rank correlation 0.94, but 800 ≈ 1100 and 2000 ≈ 1700 ([report](reports/elo/laptop_64x6_best_model/report.md)) |
-| Is the dial's strength right? | now measured: 11 settings along a strength path played Stockfish and each other (840 games, 416 to 2144 on Stockfish's scale), and the website's labels are spaced by those measurements ([calibration](reports/elo/laptop_64x6_best_model_calibration/calibration.md)); a fresh check of labels 1000/1500/2000/2400 (460 games) measured 98 Elo per 100 dial points, three labels within 70 Elo of their promise and 2000 about 165 weak ([check](reports/elo/laptop_64x6_best_model_dial_check/report.md)) |
+| Is the dial's strength right? | now measured: 11 settings along a strength path played Stockfish and each other (840 games, 416 to 2144 on Stockfish's scale), and the website's labels are spaced by those measurements ([calibration](reports/elo/laptop_64x6_best_model_calibration/calibration.md)); a fresh check of labels 1000/1500/2000/2400 (460 games) measured 98 Elo per 100 dial points, three labels within 70 Elo of their promise and 2000 about 165 weak ([check](reports/elo/laptop_64x6_best_model_dial_check/report.md)); on Lichess's scale it is not measured yet (`scripts/lichess_strength.py` does it, with a BOT account) |
 | Does the bot err as often as players of its rating? | not by itself: imitating 2200+ players it blundered 9.4 times per 100 moves, they 1.4; with the website's blunder guard (fitted per rating) 1.1, and on unseen games 87.7% accuracy against the players' 87.8% ([report](reports/accuracy/laptop_64x6/report.md)) |
 | Can it estimate a rating from one game? | from the moves alone, weakly: 253 Elo average error, pulled towards the middle ([report](reports/rating/laptop_64x6_best_model/report.md)); with the opponent's rating as well, 60 Elo, but that is the opponent's rating doing the work (guessing it alone: 61) |
 | Do hints adapt to how hard a move is? | yes: moves the player found had a median 54% find rate at their rating, missed ones 6.5% (step 17) |

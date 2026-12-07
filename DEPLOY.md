@@ -94,6 +94,18 @@ token is only sent to Lichess, in the request header, and is never printed. Lich
 account must be marked as a bot and must not play on behalf of a person). This integration is tested against a
 fake Lichess only; it has not been run on a real account.
 
+**Measuring the dial on Lichess.** `scripts/lichess_strength.py` uses the same BOT account to check whether the
+website's dial labels match Lichess ratings. Give the token the `challenge:read` scope as well as `bot:play` (it
+checks whether a challenge was accepted), then:
+
+    python scripts/lichess_strength.py                       # dial 1000, 1500, 2000, 2400; 20 rated 3+2 games each
+    python scripts/lichess_strength.py --report-only         # the report from the games so far
+
+It plays as the website does (the calibrated dial and the blunder guard, so Stockfish is needed), challenging
+established bots online rated within 150 of each label, one game at a time, and writes each label's performance
+rating to `reports/lichess/<model>_strength/report.md`. 80 games of 3+2 take about 8-10 hours; stop it with Ctrl+C
+and run the same command later to continue (finished games are kept; a game interrupted midway is lost on time).
+
 ## Publishing styles and ghosts to the website
 
 A style (or a ghost) is trained with the full app (`python scripts/train_style.py ...`, see the README) and saved in

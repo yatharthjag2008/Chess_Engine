@@ -26,7 +26,11 @@ LICHESS = "https://lichess.org"
 
 
 class LichessError(Exception):
-    """Lichess refused a request (bad token, not a BOT account, game over, ...)."""
+    """Lichess refused a request (bad token, not a BOT account, game over, ...); ``status`` is the HTTP status."""
+
+    def __init__(self, message: str, status: int | None = None) -> None:
+        super().__init__(message)
+        self.status = status
 
 
 class HttpSession(Protocol):
@@ -69,7 +73,8 @@ class LichessClient:
                 detail = response.json().get("error", "")
             except Exception:  # noqa: BLE001 - any non-JSON body
                 detail = ""
-            raise LichessError(f"{what}: HTTP {response.status_code}" + (f" ({detail})" if detail else ""))
+            raise LichessError(f"{what}: HTTP {response.status_code}" + (f" ({detail})" if detail else ""),
+                               response.status_code)
         return response
 
     def _get(self, path: str, stream: bool = False) -> Any:
@@ -77,10 +82,10 @@ class LichessClient:
                                     timeout=None if stream else self.timeout)
         return self._check(response, f"GET {path}")
 
-    def _post(self, path: str, data: dict | None = None) -> None:
+    def _post(self, path: str, data: dict | None = None) -> Any:
         response = self.session.post(self.base_url + path, headers=self._headers, data=data or {},
                                      timeout=self.timeout)
-        self._check(response, f"POST {path}")
+        return self._check(response, f"POST {path}")
 
     def account(self) -> dict:
         return self._get("/api/account").json()
@@ -99,6 +104,26 @@ class LichessClient:
 
     def move(self, game_id: str, uci: str) -> None:
         self._post(f"/api/bot/game/{game_id}/move/{uci}")
+
+    def challenge(self, username: str, limit: int, increment: int, rated: bool = True,
+                  color: str = "random") -> str:
+        """Challenge ``username`` to a standard game (``limit`` seconds + ``increment``); returns the challenge id
+        (the game's id once accepted)."""
+        body = self._post(f"/api/challenge/{username}", {
+            "rated": "true" if rated else "false", "clock.limit": str(limit), "clock.increment": str(increment),
+            "color": color, "variant": "standard"}).json()
+        return (body.get("challenge") or body)["id"]
+
+    def challenge_status(self, challenge_id: str) -> str:
+        """``created`` (waiting), ``accepted``, ``declined``, ``canceled`` or ``offline``."""
+        return self._get(f"/api/challenge/{challenge_id}/show").json().get("status", "created")
+
+    def cancel_challenge(self, challenge_id: str) -> None:
+        self._post(f"/api/challenge/{challenge_id}/cancel")
+
+    def online_bots(self, count: int = 200) -> list[dict]:
+        """Bots online now, with their ratings (``perfs``)."""
+        return list(_ndjson(self._get(f"/api/bot/online?nb={count}", stream=True).iter_lines()))
 
 
 # --------------------------------------------------------------------------- challenges
@@ -159,9 +184,40 @@ def _position(initial_fen: str, moves: str) -> chess.Board:
     return board
 
 
+@dataclass(frozen=True)
+class GameRecord:
+    """How a game went, for measuring the bot's strength."""
+
+    game_id: str
+    color: str                       # the bot's: "white" or "black"
+    bot_rating: int                  # the dial setting it played at
+    opponent: str
+    opponent_rating: int | None      # the opponent's Lichess rating when the game started
+    opponent_provisional: bool
+    rated: bool
+    speed: str | None
+    status: str                      # Lichess's final status: mate, resign, outoftime, draw, aborted, ...
+    winner: str | None               # "white", "black" or None (a draw, or no result)
+
+    @property
+    def score(self) -> float | None:
+        """The bot's score (1, 0.5, 0), or None when the game did not count (aborted, never started)."""
+        if self.status in ("aborted", "noStart", "created", "started", "unknownFinish"):
+            return None
+        if self.winner is None:
+            return 0.5
+        return 1.0 if self.winner == self.color else 0.0
+
+
 def play_game(client: LichessClient, game_id: str, username: str, make_bot: BotFactory,
               settings: GameSettings | None = None, log: Callable[[str], None] = lambda _: None) -> str:
     """Play one game to its end; returns Lichess's final status (``mate``, ``resign``, ``outoftime``, ...)."""
+    return play_game_record(client, game_id, username, make_bot, settings, log).status
+
+
+def play_game_record(client: LichessClient, game_id: str, username: str, make_bot: BotFactory,
+                     settings: GameSettings | None = None, log: Callable[[str], None] = lambda _: None) -> GameRecord:
+    """Play one game to its end; returns how it went."""
     settings = settings or GameSettings()
     events = client.stream_game(game_id)
     full = next(events, None)
@@ -178,10 +234,12 @@ def play_game(client: LichessClient, game_id: str, username: str, make_bot: BotF
         f"{opponent.get('name', '?')} ({opponent.get('rating', '?')}) at {bot.rating}")
     initial = full.get("initialFen", "startpos")
     mine, theirs = ("wtime", "btime") if color == chess.WHITE else ("btime", "wtime")
+    winner: list[str | None] = [None]
 
     def handle(state: dict) -> str | None:
         status = state.get("status", "started")
         if status not in ("created", "started"):
+            winner[0] = state.get("winner")
             return status
         board = _position(initial, state.get("moves", ""))
         if board.turn != color or board.is_game_over():
@@ -203,7 +261,10 @@ def play_game(client: LichessClient, game_id: str, username: str, make_bot: BotF
                 break
     result = result or "aborted"
     log(f"game {game_id}: over ({result})")
-    return result
+    return GameRecord(game_id, "white" if color == chess.WHITE else "black", bot.rating,
+                      str(opponent.get("name") or opponent.get("id") or "?"), opponent.get("rating"),
+                      bool(opponent.get("provisional")), bool(full.get("rated")),
+                      (full.get("speed") or None), result, winner[0])
 
 
 # --------------------------------------------------------------------------- the account
