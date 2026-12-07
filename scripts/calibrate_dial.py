@@ -64,6 +64,13 @@ ABOVE = [(2500, 2300, 0.35, 0.05, (0.1, 0.02, 0.0)),
 MEASURED = (900, 1200, 1500, 1800, 2100, 2300)          # the fitted settings the guarded run played
 NEW_STOCKFISH = {500: [1320], 700: [1320], 2500: [1600, 1900, 2200, 2500], 2700: [1600, 1900, 2200, 2500],
                  2900: [1600, 1900, 2200, 2500]}
+# Added after the first check (reports/elo/<model>_dial_check) found the stretch behind labels 1700-2200 unevenly
+# measured: more positions there, each against the Stockfish levels near its expected strength.
+NEW_STOCKFISH |= {1950: [1320, 1600, 1900], 2200: [1320, 1600, 1900], 2400: [1320, 1600, 1900, 2200],
+                  2600: [1600, 1900, 2200], 2800: [1600, 1900, 2200, 2500]}
+# Games pooled from the first check: its dial labels and the path positions they played at (the dial of 5eb96a8).
+CHECK = "dial_check"
+CHECK_PATH = {1000: 635, 1500: 1500, 2000: 2569, 2400: 2893}
 
 
 def build_path(fitted: dict) -> GuardedDial:
@@ -81,7 +88,22 @@ def build_path(fitted: dict) -> GuardedDial:
 
 
 def positions() -> list[int]:
-    return sorted({row[0] for row in BELOW} | set(MEASURED) | {row[0] for row in ABOVE})
+    return sorted({row[0] for row in BELOW} | set(MEASURED) | {row[0] for row in ABOVE} | set(NEW_STOCKFISH))
+
+
+def on_path(records: list[dict], label_to_path: dict[int, int]) -> list[dict]:
+    """Games played at dial labels, renamed to the path positions those labels played at (``bot:2000`` ->
+    ``bot:2569``), so they count as measurements of those positions."""
+    def key(k: str) -> str:
+        kind, value = k.split(":", 1)
+        return f"bot:{label_to_path[int(value)]}" if kind == "bot" else k
+
+    out = []
+    for r in records:
+        a, b = r["pairing"].split(" vs ")
+        out.append(r | {"pairing": f"{key(a)} vs {key(b)}", "white_key": key(r["white_key"]),
+                        "black_key": key(r["black_key"])})
+    return out
 
 
 def new_pairings() -> list[Pairing]:
@@ -213,6 +235,8 @@ def main(argv: list[str] | None = None) -> int:
             judge.close()
 
     reused = GameLog(reuse / "games.jsonl").records()
+    check = reuse.parent / reuse.name.replace("_guarded", f"_{CHECK}")
+    reused += on_path(GameLog(check / "games.jsonl").records(), CHECK_PATH)
     new = GameLog(log_path).records()
     if not reused or not new:
         print(f"error: need the reused games ({reuse}) and new ones ({log_path})", file=sys.stderr)
@@ -226,7 +250,8 @@ def main(argv: list[str] | None = None) -> int:
              "bootstrap": args.bootstrap, "self_play": "path neighbours", "stockfish_version": "19",
              "seconds": None if args.analyze_only else time.perf_counter() - start,
              "path": [{"position": x, **path_settings(path, x)} for x in positions()],
-             "games": len(reused) + len(new), "new_games": len(new), "reused": shown_path(reuse)}
+             "games": len(reused) + len(new), "new_games": len(new),
+             "reused": f"{shown_path(reuse)} and {shown_path(check)}"}
     plot_dial(analysis, out / CHARTS["dial"])
     plot_scores(analysis, out / CHARTS["scores"])
     (out / "results.json").write_text(json.dumps(json_safe({"setup": setup, **analysis,
