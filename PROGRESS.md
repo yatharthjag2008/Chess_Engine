@@ -1563,3 +1563,35 @@ On 2026-12-06 about 250 established bots were online across 800-2800 in blitz, e
 ratings come from a pool that is mostly bots: the Maia bots, which imitate humans of 1100, 1500 and 1900, were
 rated about 1390, 1470 and 1680 there, so that pool squeezes human ratings together and the result is the closest
 scale to Lichess players, not exactly theirs.
+
+### Refining the dial where the check found it uneven (2026-12-07)
+
+The first check left label 2000 about 165 Elo weak, in a stretch measured at only a few path positions. Five more
+positions went in there (1950, 2200, 2400, 2600, 2800), each against the Stockfish levels near its expected
+strength and its path neighbours (540 games, 1 hour 56 minutes), and the first check's 460 games were pooled in at
+the path positions their labels played (1000 -> 635, 1500 -> 1500, 2000 -> 2569, 2400 -> 2893); 1,840 games in all.
+
+| path position | 1800 | 1950 | 2100 | 2200 | 2300 | 2400 | 2500 | 2569 | 2600 | 2700 | 2800 | 2900 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| measured | 1284 | 1366 | 1554 | 1453 | 1525 | 1538 | 1634 | 1561 | 1598 | 1806 | 1975 | 2134 |
+
+Path 2100 to 2600 is one plateau (about 1450-1630: imitating 2100-2300 players with ever fewer errors kept does not
+make the bot stronger), and the strength rises only past it, where the guard keeps no inaccuracies and the sampling
+gets close to the likeliest move. The old dial had spread labels 1800-2000 over that plateau. The new dial
+(`site/data/dial.json`) runs 800-2350, since the strongest setting measured 2134-2150 (label about 2380), and labels
+1800-2350 sit at path 2435-2876. The anchor moved slightly: label 1500 now stands for 1261 on Stockfish's scale.
+
+A fresh check (labels 1500, 1800, 2000, 2200; 460 new games, 84 minutes;
+`reports/elo/laptop_64x6_best_model_dial_check2/`), expecting 1261 + (label - 1500):
+
+| label | expected | measured | 95% interval | off by |
+|---:|---:|---:|---:|---:|
+| 1500 | 1261 | 1258 | 1137 to 1362 | -3 |
+| 1800 | 1561 | 1535 | 1455 to 1619 | -26 |
+| 2000 | 1761 | 1678 | 1604 to 1753 | -83 |
+| 2200 | 1961 | 1965 | 1866 to 2056 | +4 |
+
+Rank correlation 1.00 and 98 Elo per 100 dial points again; the largest error fell from 165 to 83 Elo, and three of
+four labels are within 26. Label 2000 is still the weakest (its interval misses by 8): it sits at path 2678, on the
+steep climb out of the plateau, where small changes in the settings move the strength most. Measured steps 277 /
+143 / 287 for promised 300 / 200 / 200. The scale is still Stockfish's; the Lichess test is what settles the anchor.

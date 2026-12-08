@@ -1,0 +1,415 @@
+{
+ "setup": {
+  "model_name": "laptop_64x6_best_model",
+  "model_path": "checkpoints/laptop_64x6/best_model.pt",
+  "temperature": 0.5,
+  "stockfish_move_seconds": 0.05,
+  "judge_nodes": 20000,
+  "adjudicate_cp": 800,
+  "adjudicate_plies": 8,
+  "max_plies": 300,
+  "bootstrap": 200,
+  "self_play": "adjacent",
+  "seconds": 5050.798339299858,
+  "stockfish_version": "19",
+  "guard": {
+   "dial": "site/data/dial.json",
+   "depth": 10
+  }
+ },
+ "games": 460,
+ "pairings": [
+  {
+   "pairing": "bot:1500 vs sf:1320",
+   "a": "bot:1500",
+   "b": "sf:1320",
+   "games": 20,
+   "wins": 6,
+   "draws": 0,
+   "losses": 14,
+   "adjudicated": 13,
+   "score": 0.3,
+   "average_plies": 61.15
+  },
+  {
+   "pairing": "bot:1500 vs sf:1600",
+   "a": "bot:1500",
+   "b": "sf:1600",
+   "games": 20,
+   "wins": 3,
+   "draws": 0,
+   "losses": 17,
+   "adjudicated": 15,
+   "score": 0.15,
+   "average_plies": 65.85
+  },
+  {
+   "pairing": "bot:1500 vs sf:1900",
+   "a": "bot:1500",
+   "b": "sf:1900",
+   "games": 20,
+   "wins": 1,
+   "draws": 0,
+   "losses": 19,
+   "adjudicated": 16,
+   "score": 0.05,
+   "average_plies": 64.3
+  },
+  {
+   "pairing": "bot:1500 vs sf:2200",
+   "a": "bot:1500",
+   "b": "sf:2200",
+   "games": 20,
+   "wins": 0,
+   "draws": 0,
+   "losses": 20,
+   "adjudicated": 14,
+   "score": 0.0,
+   "average_plies": 61.6
+  },
+  {
+   "pairing": "bot:1500 vs sf:2500",
+   "a": "bot:1500",
+   "b": "sf:2500",
+   "games": 20,
+   "wins": 0,
+   "draws": 1,
+   "losses": 19,
+   "adjudicated": 15,
+   "score": 0.025,
+   "average_plies": 61.05
+  },
+  {
+   "pairing": "bot:1800 vs sf:1320",
+   "a": "bot:1800",
+   "b": "sf:1320",
+   "games": 20,
+   "wins": 16,
+   "draws": 0,
+   "losses": 4,
+   "adjudicated": 18,
+   "score": 0.8,
+   "average_plies": 64.55
+  },
+  {
+   "pairing": "bot:1800 vs sf:1600",
+   "a": "bot:1800",
+   "b": "sf:1600",
+   "games": 20,
+   "wins": 3,
+   "draws": 2,
+   "losses": 15,
+   "adjudicated": 9,
+   "score": 0.2,
+   "average_plies": 75.95
+  },
+  {
+   "pairing": "bot:1800 vs sf:1900",
+   "a": "bot:1800",
+   "b": "sf:1900",
+   "games": 20,
+   "wins": 0,
+   "draws": 2,
+   "losses": 18,
+   "adjudicated": 12,
+   "score": 0.05,
+   "average_plies": 78.2
+  },
+  {
+   "pairing": "bot:1800 vs sf:2200",
+   "a": "bot:1800",
+   "b": "sf:2200",
+   "games": 20,
+   "wins": 0,
+   "draws": 1,
+   "losses": 19,
+   "adjudicated": 10,
+   "score": 0.025,
+   "average_plies": 66.35
+  },
+  {
+   "pairing": "bot:1800 vs sf:2500",
+   "a": "bot:1800",
+   "b": "sf:2500",
+   "games": 20,
+   "wins": 0,
+   "draws": 2,
+   "losses": 18,
+   "adjudicated": 11,
+   "score": 0.05,
+   "average_plies": 70.3
+  },
+  {
+   "pairing": "bot:2000 vs sf:1320",
+   "a": "bot:2000",
+   "b": "sf:1320",
+   "games": 20,
+   "wins": 20,
+   "draws": 0,
+   "losses": 0,
+   "adjudicated": 20,
+   "score": 1.0,
+   "average_plies": 49.45
+  },
+  {
+   "pairing": "bot:2000 vs sf:1600",
+   "a": "bot:2000",
+   "b": "sf:1600",
+   "games": 20,
+   "wins": 10,
+   "draws": 1,
+   "losses": 9,
+   "adjudicated": 16,
+   "score": 0.525,
+   "average_plies": 87.0
+  },
+  {
+   "pairing": "bot:2000 vs sf:1900",
+   "a": "bot:2000",
+   "b": "sf:1900",
+   "games": 20,
+   "wins": 4,
+   "draws": 0,
+   "losses": 16,
+   "adjudicated": 14,
+   "score": 0.2,
+   "average_plies": 89.3
+  },
+  {
+   "pairing": "bot:2000 vs sf:2200",
+   "a": "bot:2000",
+   "b": "sf:2200",
+   "games": 20,
+   "wins": 3,
+   "draws": 2,
+   "losses": 15,
+   "adjudicated": 15,
+   "score": 0.2,
+   "average_plies": 96.0
+  },
+  {
+   "pairing": "bot:2000 vs sf:2500",
+   "a": "bot:2000",
+   "b": "sf:2500",
+   "games": 20,
+   "wins": 1,
+   "draws": 2,
+   "losses": 17,
+   "adjudicated": 11,
+   "score": 0.1,
+   "average_plies": 74.5
+  },
+  {
+   "pairing": "bot:2200 vs sf:1320",
+   "a": "bot:2200",
+   "b": "sf:1320",
+   "games": 20,
+   "wins": 17,
+   "draws": 0,
+   "losses": 3,
+   "adjudicated": 16,
+   "score": 0.85,
+   "average_plies": 59.3
+  },
+  {
+   "pairing": "bot:2200 vs sf:1600",
+   "a": "bot:2200",
+   "b": "sf:1600",
+   "games": 20,
+   "wins": 17,
+   "draws": 0,
+   "losses": 3,
+   "adjudicated": 18,
+   "score": 0.85,
+   "average_plies": 84.9
+  },
+  {
+   "pairing": "bot:2200 vs sf:1900",
+   "a": "bot:2200",
+   "b": "sf:1900",
+   "games": 20,
+   "wins": 8,
+   "draws": 2,
+   "losses": 10,
+   "adjudicated": 13,
+   "score": 0.45,
+   "average_plies": 87.1
+  },
+  {
+   "pairing": "bot:2200 vs sf:2200",
+   "a": "bot:2200",
+   "b": "sf:2200",
+   "games": 20,
+   "wins": 5,
+   "draws": 1,
+   "losses": 14,
+   "adjudicated": 14,
+   "score": 0.275,
+   "average_plies": 105.85
+  },
+  {
+   "pairing": "bot:2200 vs sf:2500",
+   "a": "bot:2200",
+   "b": "sf:2500",
+   "games": 20,
+   "wins": 3,
+   "draws": 4,
+   "losses": 13,
+   "adjudicated": 8,
+   "score": 0.25,
+   "average_plies": 109.4
+  },
+  {
+   "pairing": "bot:1500 vs bot:1800",
+   "a": "bot:1500",
+   "b": "bot:1800",
+   "games": 20,
+   "wins": 4,
+   "draws": 0,
+   "losses": 16,
+   "adjudicated": 16,
+   "score": 0.2,
+   "average_plies": 61.65
+  },
+  {
+   "pairing": "bot:1800 vs bot:2000",
+   "a": "bot:1800",
+   "b": "bot:2000",
+   "games": 20,
+   "wins": 10,
+   "draws": 1,
+   "losses": 9,
+   "adjudicated": 13,
+   "score": 0.525,
+   "average_plies": 76.65
+  },
+  {
+   "pairing": "bot:2000 vs bot:2200",
+   "a": "bot:2000",
+   "b": "bot:2200",
+   "games": 20,
+   "wins": 1,
+   "draws": 3,
+   "losses": 16,
+   "adjudicated": 12,
+   "score": 0.125,
+   "average_plies": 69.9
+  }
+ ],
+ "bots": [
+  {
+   "key": "bot:1500",
+   "dial": 1500,
+   "measured": 1258.4369105463495,
+   "interval": [
+    1137.0091869326775,
+    1361.8036525654343
+   ],
+   "scores": {
+    "sf:1320": 0.3,
+    "sf:1600": 0.15,
+    "sf:1900": 0.05,
+    "sf:2200": 0.0,
+    "sf:2500": 0.025,
+    "bot:1800": 0.2
+   }
+  },
+  {
+   "key": "bot:1800",
+   "dial": 1800,
+   "measured": 1535.4107328211428,
+   "interval": [
+    1454.9691784507843,
+    1619.0575565558433
+   ],
+   "scores": {
+    "sf:1320": 0.8,
+    "sf:1600": 0.2,
+    "sf:1900": 0.05,
+    "sf:2200": 0.025,
+    "sf:2500": 0.05,
+    "bot:1500": 0.8,
+    "bot:2000": 0.525
+   }
+  },
+  {
+   "key": "bot:2000",
+   "dial": 2000,
+   "measured": 1678.2495112952745,
+   "interval": [
+    1603.6718333346355,
+    1752.7952735923257
+   ],
+   "scores": {
+    "sf:1320": 1.0,
+    "sf:1600": 0.525,
+    "sf:1900": 0.2,
+    "sf:2200": 0.2,
+    "sf:2500": 0.1,
+    "bot:1800": 0.475,
+    "bot:2200": 0.125
+   }
+  },
+  {
+   "key": "bot:2200",
+   "dial": 2200,
+   "measured": 1965.191005502023,
+   "interval": [
+    1865.76459630764,
+    2056.482445710222
+   ],
+   "scores": {
+    "sf:1320": 0.85,
+    "sf:1600": 0.85,
+    "sf:1900": 0.45,
+    "sf:2200": 0.275,
+    "sf:2500": 0.25,
+    "bot:2000": 0.875
+   }
+  }
+ ],
+ "stockfish": [
+  1320.0,
+  1600.0,
+  1900.0,
+  2200.0,
+  2500.0
+ ],
+ "anchored": true,
+ "dial": {
+  "spearman": 1.0,
+  "slope": 0.9771911001256083,
+  "steps": [
+   {
+    "from": "bot:1500",
+    "to": "bot:1800",
+    "dial_gap": 300,
+    "measured_gap": 276.9738222747933,
+    "prob_stronger": 1.0
+   },
+   {
+    "from": "bot:1800",
+    "to": "bot:2000",
+    "dial_gap": 200,
+    "measured_gap": 142.8387784741317,
+    "prob_stronger": 0.995
+   },
+   {
+    "from": "bot:2000",
+    "to": "bot:2200",
+    "dial_gap": 200,
+    "measured_gap": 286.94149420674853,
+    "prob_stronger": 1.0
+   }
+  ]
+ },
+ "terminations": {
+  "adjudicated (decisive advantage)": 319,
+  "checkmate": 117,
+  "threefold repetition": 14,
+  "insufficient material": 5,
+  "stalemate": 4,
+  "fifty-move rule": 1
+ },
+ "adjudicated_share": 0.6934782608695652
+}
