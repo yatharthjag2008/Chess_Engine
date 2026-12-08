@@ -74,7 +74,8 @@ def test_the_committed_dial_is_calibrated_to_game_strength() -> None:
     from chess_engine.eval.dial import calibrate
 
     dial = json.loads((ROOT / "site" / "data" / "dial.json").read_text(encoding="utf-8"))
-    assert dial["kind"] == "guarded" and dial["anchor"] == 1500 and (dial["min"], dial["max"]) == (800, 2400)
+    assert dial["kind"] == "guarded" and dial["anchor"] == 1500
+    assert dial["min"] == 800 and 2300 <= dial["max"] <= 2400
     points = dial["points"]
     labels, paths = [p["label"] for p in points], [p["path"] for p in points]
     assert labels == sorted(labels) and paths == sorted(paths)

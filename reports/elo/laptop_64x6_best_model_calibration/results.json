@@ -11,7 +11,7 @@
   "bootstrap": 200,
   "self_play": "path neighbours",
   "stockfish_version": "19",
-  "seconds": 7453.929974700091,
+  "seconds": 6985.4113813999575,
   "path": [
    {
     "position": 500,
@@ -68,11 +68,29 @@
     "keep_blunder": 0.05
    },
    {
+    "position": 1950,
+    "input": 1950,
+    "temperature": 0.6625,
+    "min_prob": 0.0425,
+    "keep_inaccuracy": 0.2625,
+    "keep_mistake": 0.2,
+    "keep_blunder": 0.0375
+   },
+   {
     "position": 2100,
     "input": 2100,
     "temperature": 0.55,
     "min_prob": 0.05,
     "keep_inaccuracy": 0.15,
+    "keep_mistake": 0.05,
+    "keep_blunder": 0.0
+   },
+   {
+    "position": 2200,
+    "input": 2200,
+    "temperature": 0.55,
+    "min_prob": 0.05,
+    "keep_inaccuracy": 0.175,
     "keep_mistake": 0.05,
     "keep_blunder": 0.0
    },
@@ -86,6 +104,15 @@
     "keep_blunder": 0.0
    },
    {
+    "position": 2400,
+    "input": 2300,
+    "temperature": 0.45,
+    "min_prob": 0.05,
+    "keep_inaccuracy": 0.15,
+    "keep_mistake": 0.035,
+    "keep_blunder": 0.0
+   },
+   {
     "position": 2500,
     "input": 2300,
     "temperature": 0.35,
@@ -95,10 +122,28 @@
     "keep_blunder": 0.0
    },
    {
+    "position": 2600,
+    "input": 2300,
+    "temperature": 0.25,
+    "min_prob": 0.04,
+    "keep_inaccuracy": 0.05,
+    "keep_mistake": 0.01,
+    "keep_blunder": 0.0
+   },
+   {
     "position": 2700,
     "input": 2300,
     "temperature": 0.15,
     "min_prob": 0.03,
+    "keep_inaccuracy": 0.0,
+    "keep_mistake": 0.0,
+    "keep_blunder": 0.0
+   },
+   {
+    "position": 2800,
+    "input": 2300,
+    "temperature": 0.1,
+    "min_prob": 0.02,
     "keep_inaccuracy": 0.0,
     "keep_mistake": 0.0,
     "keep_blunder": 0.0
@@ -113,11 +158,11 @@
     "keep_blunder": 0.0
    }
   ],
-  "games": 840,
-  "new_games": 380,
-  "reused": "reports/elo/laptop_64x6_best_model_guarded"
+  "games": 1840,
+  "new_games": 920,
+  "reused": "reports/elo/laptop_64x6_best_model_guarded and reports/elo/laptop_64x6_best_model_dial_check"
  },
- "games": 840,
+ "games": 1840,
  "pairings": [
   {
    "pairing": "bot:900 vs sf:1320",
@@ -195,37 +240,37 @@
    "pairing": "bot:1500 vs sf:1320",
    "a": "bot:1500",
    "b": "sf:1320",
-   "games": 20,
-   "wins": 8,
+   "games": 40,
+   "wins": 16,
    "draws": 0,
-   "losses": 12,
-   "adjudicated": 17,
+   "losses": 24,
+   "adjudicated": 30,
    "score": 0.4,
-   "average_plies": 68.25
+   "average_plies": 67.25
   },
   {
    "pairing": "bot:1500 vs sf:1600",
    "a": "bot:1500",
    "b": "sf:1600",
-   "games": 20,
-   "wins": 3,
+   "games": 40,
+   "wins": 8,
    "draws": 0,
-   "losses": 17,
-   "adjudicated": 11,
-   "score": 0.15,
-   "average_plies": 63.9
+   "losses": 32,
+   "adjudicated": 28,
+   "score": 0.2,
+   "average_plies": 66.9
   },
   {
    "pairing": "bot:1500 vs sf:1900",
    "a": "bot:1500",
    "b": "sf:1900",
-   "games": 20,
+   "games": 40,
    "wins": 0,
    "draws": 1,
-   "losses": 19,
-   "adjudicated": 13,
-   "score": 0.025,
-   "average_plies": 63.25
+   "losses": 39,
+   "adjudicated": 24,
+   "score": 0.0125,
+   "average_plies": 62.475
   },
   {
    "pairing": "bot:1800 vs sf:1320",
@@ -394,6 +439,246 @@
    "adjudicated": 12,
    "score": 0.525,
    "average_plies": 81.9
+  },
+  {
+   "pairing": "bot:635 vs sf:1320",
+   "a": "bot:635",
+   "b": "sf:1320",
+   "games": 20,
+   "wins": 0,
+   "draws": 0,
+   "losses": 20,
+   "adjudicated": 15,
+   "score": 0.0,
+   "average_plies": 45.6
+  },
+  {
+   "pairing": "bot:635 vs sf:1600",
+   "a": "bot:635",
+   "b": "sf:1600",
+   "games": 20,
+   "wins": 0,
+   "draws": 0,
+   "losses": 20,
+   "adjudicated": 16,
+   "score": 0.0,
+   "average_plies": 46.05
+  },
+  {
+   "pairing": "bot:635 vs sf:1900",
+   "a": "bot:635",
+   "b": "sf:1900",
+   "games": 20,
+   "wins": 0,
+   "draws": 0,
+   "losses": 20,
+   "adjudicated": 16,
+   "score": 0.0,
+   "average_plies": 42.15
+  },
+  {
+   "pairing": "bot:635 vs sf:2200",
+   "a": "bot:635",
+   "b": "sf:2200",
+   "games": 20,
+   "wins": 0,
+   "draws": 0,
+   "losses": 20,
+   "adjudicated": 19,
+   "score": 0.0,
+   "average_plies": 36.4
+  },
+  {
+   "pairing": "bot:635 vs sf:2500",
+   "a": "bot:635",
+   "b": "sf:2500",
+   "games": 20,
+   "wins": 0,
+   "draws": 0,
+   "losses": 20,
+   "adjudicated": 17,
+   "score": 0.0,
+   "average_plies": 35.25
+  },
+  {
+   "pairing": "bot:1500 vs sf:2200",
+   "a": "bot:1500",
+   "b": "sf:2200",
+   "games": 20,
+   "wins": 0,
+   "draws": 0,
+   "losses": 20,
+   "adjudicated": 15,
+   "score": 0.0,
+   "average_plies": 69.0
+  },
+  {
+   "pairing": "bot:1500 vs sf:2500",
+   "a": "bot:1500",
+   "b": "sf:2500",
+   "games": 20,
+   "wins": 0,
+   "draws": 0,
+   "losses": 20,
+   "adjudicated": 14,
+   "score": 0.0,
+   "average_plies": 54.25
+  },
+  {
+   "pairing": "bot:2569 vs sf:1320",
+   "a": "bot:2569",
+   "b": "sf:1320",
+   "games": 20,
+   "wins": 13,
+   "draws": 0,
+   "losses": 7,
+   "adjudicated": 13,
+   "score": 0.65,
+   "average_plies": 56.25
+  },
+  {
+   "pairing": "bot:2569 vs sf:1600",
+   "a": "bot:2569",
+   "b": "sf:1600",
+   "games": 20,
+   "wins": 8,
+   "draws": 2,
+   "losses": 10,
+   "adjudicated": 12,
+   "score": 0.45,
+   "average_plies": 84.45
+  },
+  {
+   "pairing": "bot:2569 vs sf:1900",
+   "a": "bot:2569",
+   "b": "sf:1900",
+   "games": 20,
+   "wins": 3,
+   "draws": 1,
+   "losses": 16,
+   "adjudicated": 14,
+   "score": 0.175,
+   "average_plies": 87.0
+  },
+  {
+   "pairing": "bot:2569 vs sf:2200",
+   "a": "bot:2569",
+   "b": "sf:2200",
+   "games": 20,
+   "wins": 1,
+   "draws": 1,
+   "losses": 18,
+   "adjudicated": 8,
+   "score": 0.075,
+   "average_plies": 71.95
+  },
+  {
+   "pairing": "bot:2569 vs sf:2500",
+   "a": "bot:2569",
+   "b": "sf:2500",
+   "games": 20,
+   "wins": 1,
+   "draws": 0,
+   "losses": 19,
+   "adjudicated": 13,
+   "score": 0.05,
+   "average_plies": 66.55
+  },
+  {
+   "pairing": "bot:2893 vs sf:1320",
+   "a": "bot:2893",
+   "b": "sf:1320",
+   "games": 20,
+   "wins": 20,
+   "draws": 0,
+   "losses": 0,
+   "adjudicated": 18,
+   "score": 1.0,
+   "average_plies": 51.85
+  },
+  {
+   "pairing": "bot:2893 vs sf:1600",
+   "a": "bot:2893",
+   "b": "sf:1600",
+   "games": 20,
+   "wins": 16,
+   "draws": 2,
+   "losses": 2,
+   "adjudicated": 18,
+   "score": 0.85,
+   "average_plies": 84.7
+  },
+  {
+   "pairing": "bot:2893 vs sf:1900",
+   "a": "bot:2893",
+   "b": "sf:1900",
+   "games": 20,
+   "wins": 10,
+   "draws": 2,
+   "losses": 8,
+   "adjudicated": 15,
+   "score": 0.55,
+   "average_plies": 99.3
+  },
+  {
+   "pairing": "bot:2893 vs sf:2200",
+   "a": "bot:2893",
+   "b": "sf:2200",
+   "games": 20,
+   "wins": 12,
+   "draws": 1,
+   "losses": 7,
+   "adjudicated": 16,
+   "score": 0.625,
+   "average_plies": 101.35
+  },
+  {
+   "pairing": "bot:2893 vs sf:2500",
+   "a": "bot:2893",
+   "b": "sf:2500",
+   "games": 20,
+   "wins": 4,
+   "draws": 5,
+   "losses": 11,
+   "adjudicated": 8,
+   "score": 0.325,
+   "average_plies": 114.5
+  },
+  {
+   "pairing": "bot:635 vs bot:1500",
+   "a": "bot:635",
+   "b": "bot:1500",
+   "games": 20,
+   "wins": 1,
+   "draws": 0,
+   "losses": 19,
+   "adjudicated": 19,
+   "score": 0.05,
+   "average_plies": 44.15
+  },
+  {
+   "pairing": "bot:1500 vs bot:2569",
+   "a": "bot:1500",
+   "b": "bot:2569",
+   "games": 20,
+   "wins": 3,
+   "draws": 2,
+   "losses": 15,
+   "adjudicated": 15,
+   "score": 0.2,
+   "average_plies": 72.05
+  },
+  {
+   "pairing": "bot:2569 vs bot:2893",
+   "a": "bot:2569",
+   "b": "bot:2893",
+   "games": 20,
+   "wins": 1,
+   "draws": 1,
+   "losses": 18,
+   "adjudicated": 14,
+   "score": 0.075,
+   "average_plies": 65.65
   },
   {
    "pairing": "bot:500 vs sf:1320",
@@ -622,16 +907,340 @@
    "adjudicated": 12,
    "score": 0.25,
    "average_plies": 77.75
+  },
+  {
+   "pairing": "bot:1950 vs sf:1320",
+   "a": "bot:1950",
+   "b": "sf:1320",
+   "games": 20,
+   "wins": 7,
+   "draws": 1,
+   "losses": 12,
+   "adjudicated": 11,
+   "score": 0.375,
+   "average_plies": 66.9
+  },
+  {
+   "pairing": "bot:1950 vs sf:1600",
+   "a": "bot:1950",
+   "b": "sf:1600",
+   "games": 20,
+   "wins": 6,
+   "draws": 0,
+   "losses": 14,
+   "adjudicated": 14,
+   "score": 0.3,
+   "average_plies": 71.95
+  },
+  {
+   "pairing": "bot:1950 vs sf:1900",
+   "a": "bot:1950",
+   "b": "sf:1900",
+   "games": 20,
+   "wins": 2,
+   "draws": 2,
+   "losses": 16,
+   "adjudicated": 10,
+   "score": 0.15,
+   "average_plies": 70.55
+  },
+  {
+   "pairing": "bot:2200 vs sf:1320",
+   "a": "bot:2200",
+   "b": "sf:1320",
+   "games": 20,
+   "wins": 12,
+   "draws": 0,
+   "losses": 8,
+   "adjudicated": 16,
+   "score": 0.6,
+   "average_plies": 58.5
+  },
+  {
+   "pairing": "bot:2200 vs sf:1600",
+   "a": "bot:2200",
+   "b": "sf:1600",
+   "games": 20,
+   "wins": 5,
+   "draws": 1,
+   "losses": 14,
+   "adjudicated": 13,
+   "score": 0.275,
+   "average_plies": 86.95
+  },
+  {
+   "pairing": "bot:2200 vs sf:1900",
+   "a": "bot:2200",
+   "b": "sf:1900",
+   "games": 20,
+   "wins": 1,
+   "draws": 0,
+   "losses": 19,
+   "adjudicated": 14,
+   "score": 0.05,
+   "average_plies": 81.95
+  },
+  {
+   "pairing": "bot:2400 vs sf:1320",
+   "a": "bot:2400",
+   "b": "sf:1320",
+   "games": 20,
+   "wins": 14,
+   "draws": 1,
+   "losses": 5,
+   "adjudicated": 16,
+   "score": 0.725,
+   "average_plies": 64.55
+  },
+  {
+   "pairing": "bot:2400 vs sf:1600",
+   "a": "bot:2400",
+   "b": "sf:1600",
+   "games": 20,
+   "wins": 6,
+   "draws": 1,
+   "losses": 13,
+   "adjudicated": 17,
+   "score": 0.325,
+   "average_plies": 92.05
+  },
+  {
+   "pairing": "bot:2400 vs sf:1900",
+   "a": "bot:2400",
+   "b": "sf:1900",
+   "games": 20,
+   "wins": 2,
+   "draws": 0,
+   "losses": 18,
+   "adjudicated": 16,
+   "score": 0.1,
+   "average_plies": 75.05
+  },
+  {
+   "pairing": "bot:2400 vs sf:2200",
+   "a": "bot:2400",
+   "b": "sf:2200",
+   "games": 20,
+   "wins": 0,
+   "draws": 1,
+   "losses": 19,
+   "adjudicated": 14,
+   "score": 0.025,
+   "average_plies": 67.95
+  },
+  {
+   "pairing": "bot:2600 vs sf:1600",
+   "a": "bot:2600",
+   "b": "sf:1600",
+   "games": 20,
+   "wins": 5,
+   "draws": 0,
+   "losses": 15,
+   "adjudicated": 13,
+   "score": 0.25,
+   "average_plies": 75.25
+  },
+  {
+   "pairing": "bot:2600 vs sf:1900",
+   "a": "bot:2600",
+   "b": "sf:1900",
+   "games": 20,
+   "wins": 2,
+   "draws": 1,
+   "losses": 17,
+   "adjudicated": 14,
+   "score": 0.125,
+   "average_plies": 81.75
+  },
+  {
+   "pairing": "bot:2600 vs sf:2200",
+   "a": "bot:2600",
+   "b": "sf:2200",
+   "games": 20,
+   "wins": 3,
+   "draws": 0,
+   "losses": 17,
+   "adjudicated": 15,
+   "score": 0.15,
+   "average_plies": 90.8
+  },
+  {
+   "pairing": "bot:2800 vs sf:1600",
+   "a": "bot:2800",
+   "b": "sf:1600",
+   "games": 20,
+   "wins": 13,
+   "draws": 1,
+   "losses": 6,
+   "adjudicated": 16,
+   "score": 0.675,
+   "average_plies": 79.95
+  },
+  {
+   "pairing": "bot:2800 vs sf:1900",
+   "a": "bot:2800",
+   "b": "sf:1900",
+   "games": 20,
+   "wins": 10,
+   "draws": 1,
+   "losses": 9,
+   "adjudicated": 16,
+   "score": 0.525,
+   "average_plies": 90.45
+  },
+  {
+   "pairing": "bot:2800 vs sf:2200",
+   "a": "bot:2800",
+   "b": "sf:2200",
+   "games": 20,
+   "wins": 5,
+   "draws": 6,
+   "losses": 9,
+   "adjudicated": 13,
+   "score": 0.4,
+   "average_plies": 90.9
+  },
+  {
+   "pairing": "bot:2800 vs sf:2500",
+   "a": "bot:2800",
+   "b": "sf:2500",
+   "games": 20,
+   "wins": 3,
+   "draws": 2,
+   "losses": 15,
+   "adjudicated": 12,
+   "score": 0.2,
+   "average_plies": 80.4
+  },
+  {
+   "pairing": "bot:1800 vs bot:1950",
+   "a": "bot:1800",
+   "b": "bot:1950",
+   "games": 20,
+   "wins": 8,
+   "draws": 0,
+   "losses": 12,
+   "adjudicated": 17,
+   "score": 0.4,
+   "average_plies": 68.2
+  },
+  {
+   "pairing": "bot:1950 vs bot:2100",
+   "a": "bot:1950",
+   "b": "bot:2100",
+   "games": 20,
+   "wins": 5,
+   "draws": 0,
+   "losses": 15,
+   "adjudicated": 17,
+   "score": 0.25,
+   "average_plies": 81.25
+  },
+  {
+   "pairing": "bot:2100 vs bot:2200",
+   "a": "bot:2100",
+   "b": "bot:2200",
+   "games": 20,
+   "wins": 12,
+   "draws": 2,
+   "losses": 6,
+   "adjudicated": 13,
+   "score": 0.65,
+   "average_plies": 83.25
+  },
+  {
+   "pairing": "bot:2200 vs bot:2300",
+   "a": "bot:2200",
+   "b": "bot:2300",
+   "games": 20,
+   "wins": 9,
+   "draws": 3,
+   "losses": 8,
+   "adjudicated": 13,
+   "score": 0.525,
+   "average_plies": 80.9
+  },
+  {
+   "pairing": "bot:2300 vs bot:2400",
+   "a": "bot:2300",
+   "b": "bot:2400",
+   "games": 20,
+   "wins": 9,
+   "draws": 2,
+   "losses": 9,
+   "adjudicated": 15,
+   "score": 0.5,
+   "average_plies": 93.2
+  },
+  {
+   "pairing": "bot:2400 vs bot:2500",
+   "a": "bot:2400",
+   "b": "bot:2500",
+   "games": 20,
+   "wins": 10,
+   "draws": 1,
+   "losses": 9,
+   "adjudicated": 14,
+   "score": 0.525,
+   "average_plies": 84.0
+  },
+  {
+   "pairing": "bot:2500 vs bot:2600",
+   "a": "bot:2500",
+   "b": "bot:2600",
+   "games": 20,
+   "wins": 11,
+   "draws": 1,
+   "losses": 8,
+   "adjudicated": 14,
+   "score": 0.575,
+   "average_plies": 71.95
+  },
+  {
+   "pairing": "bot:2600 vs bot:2700",
+   "a": "bot:2600",
+   "b": "bot:2700",
+   "games": 20,
+   "wins": 7,
+   "draws": 2,
+   "losses": 11,
+   "adjudicated": 15,
+   "score": 0.4,
+   "average_plies": 66.5
+  },
+  {
+   "pairing": "bot:2700 vs bot:2800",
+   "a": "bot:2700",
+   "b": "bot:2800",
+   "games": 20,
+   "wins": 5,
+   "draws": 3,
+   "losses": 12,
+   "adjudicated": 12,
+   "score": 0.325,
+   "average_plies": 83.55
+  },
+  {
+   "pairing": "bot:2800 vs bot:2900",
+   "a": "bot:2800",
+   "b": "bot:2900",
+   "games": 20,
+   "wins": 4,
+   "draws": 4,
+   "losses": 12,
+   "adjudicated": 11,
+   "score": 0.3,
+   "average_plies": 87.1
   }
  ],
  "bots": [
   {
    "key": "bot:500",
    "dial": 500,
-   "measured": 416.3073760673452,
+   "measured": 431.65503725048677,
    "interval": [
-    78.26253833933971,
-    594.1510096386105
+    138.55138176264813,
+    632.6331879845379
    ],
    "scores": {
     "sf:1320": 0.0,
@@ -639,12 +1248,29 @@
    }
   },
   {
+   "key": "bot:635",
+   "dial": 635,
+   "measured": 686.9459921354945,
+   "interval": [
+    453.213010626875,
+    880.1701081795978
+   ],
+   "scores": {
+    "sf:1320": 0.0,
+    "sf:1600": 0.0,
+    "sf:1900": 0.0,
+    "sf:2200": 0.0,
+    "sf:2500": 0.0,
+    "bot:1500": 0.05
+   }
+  },
+  {
    "key": "bot:700",
    "dial": 700,
-   "measured": 886.9206278526395,
+   "measured": 895.6790993637466,
    "interval": [
-    702.1540688652876,
-    1008.1029021446174
+    742.1842737112514,
+    1046.1725915751708
    ],
    "scores": {
     "sf:1320": 0.1,
@@ -655,10 +1281,10 @@
   {
    "key": "bot:900",
    "dial": 900,
-   "measured": 1104.1495017412774,
+   "measured": 1111.430623685722,
    "interval": [
-    1003.7907571847753,
-    1183.4012266498135
+    980.336552639633,
+    1197.7347028377226
    ],
    "scores": {
     "sf:1320": 0.15,
@@ -671,10 +1297,10 @@
   {
    "key": "bot:1200",
    "dial": 1200,
-   "measured": 1237.0057142508906,
+   "measured": 1248.8396458723853,
    "interval": [
-    1156.250601408837,
-    1328.890125518539
+    1155.885568229393,
+    1314.5143631033054
    ],
    "scores": {
     "sf:1320": 0.375,
@@ -687,74 +1313,132 @@
   {
    "key": "bot:1500",
    "dial": 1500,
-   "measured": 1230.085874798092,
+   "measured": 1260.9650503435303,
    "interval": [
-    1137.5570338571235,
-    1316.4111768243608
+    1185.567765987449,
+    1330.6121620584688
    ],
    "scores": {
     "sf:1320": 0.4,
-    "sf:1600": 0.15,
-    "sf:1900": 0.025,
+    "sf:1600": 0.2,
+    "sf:1900": 0.0125,
     "bot:1200": 0.42500000000000004,
-    "bot:1800": 0.425
+    "bot:1800": 0.425,
+    "sf:2200": 0.0,
+    "sf:2500": 0.0,
+    "bot:635": 0.95,
+    "bot:2569": 0.2
    }
   },
   {
    "key": "bot:1800",
    "dial": 1800,
-   "measured": 1270.9708590760408,
+   "measured": 1284.196515183209,
    "interval": [
-    1196.883323008133,
-    1364.1474781100958
+    1214.3437593824694,
+    1350.9057806007636
    ],
    "scores": {
     "sf:1320": 0.475,
     "sf:1600": 0.1,
     "sf:1900": 0.05,
     "bot:1500": 0.575,
-    "bot:2100": 0.1
+    "bot:2100": 0.1,
+    "bot:1950": 0.4
+   }
+  },
+  {
+   "key": "bot:1950",
+   "dial": 1950,
+   "measured": 1365.64637088968,
+   "interval": [
+    1241.949573550173,
+    1448.7603544125193
+   ],
+   "scores": {
+    "sf:1320": 0.375,
+    "sf:1600": 0.3,
+    "sf:1900": 0.15,
+    "bot:1800": 0.6,
+    "bot:2100": 0.25
    }
   },
   {
    "key": "bot:2100",
    "dial": 2100,
-   "measured": 1557.7468362896293,
+   "measured": 1554.2456544404529,
    "interval": [
-    1477.6867849519263,
-    1652.9178196848825
+    1496.405695973978,
+    1632.7968389400157
    ],
    "scores": {
     "sf:1320": 0.7,
     "sf:1600": 0.35,
     "sf:1900": 0.225,
     "bot:1800": 0.9,
+    "bot:2300": 0.525,
+    "bot:1950": 0.75,
+    "bot:2200": 0.65
+   }
+  },
+  {
+   "key": "bot:2200",
+   "dial": 2200,
+   "measured": 1452.5635923250002,
+   "interval": [
+    1355.0977936657703,
+    1528.2744447550192
+   ],
+   "scores": {
+    "sf:1320": 0.6,
+    "sf:1600": 0.275,
+    "sf:1900": 0.05,
+    "bot:2100": 0.35,
     "bot:2300": 0.525
    }
   },
   {
    "key": "bot:2300",
    "dial": 2300,
-   "measured": 1554.6820589126116,
+   "measured": 1525.4195451718917,
    "interval": [
-    1460.755371446824,
-    1630.9511924274664
+    1463.9364471489537,
+    1599.2535824438246
    ],
    "scores": {
     "sf:1320": 0.75,
     "sf:1600": 0.425,
     "sf:1900": 0.225,
     "bot:2100": 0.475,
-    "bot:2500": 0.3
+    "bot:2500": 0.3,
+    "bot:2200": 0.475,
+    "bot:2400": 0.5
+   }
+  },
+  {
+   "key": "bot:2400",
+   "dial": 2400,
+   "measured": 1538.0286308605762,
+   "interval": [
+    1464.9200207447275,
+    1619.7342080677472
+   ],
+   "scores": {
+    "sf:1320": 0.725,
+    "sf:1600": 0.325,
+    "sf:1900": 0.1,
+    "sf:2200": 0.025,
+    "bot:2300": 0.5,
+    "bot:2500": 0.525
    }
   },
   {
    "key": "bot:2500",
    "dial": 2500,
-   "measured": 1676.1728180316964,
+   "measured": 1634.0361398412635,
    "interval": [
-    1592.2881669091248,
-    1759.4445527642408
+    1562.050137112384,
+    1714.7519993299566
    ],
    "scores": {
     "sf:1600": 0.5,
@@ -762,16 +1446,52 @@
     "sf:2200": 0.1,
     "sf:2500": 0.05,
     "bot:2300": 0.7,
-    "bot:2700": 0.35
+    "bot:2700": 0.35,
+    "bot:2400": 0.475,
+    "bot:2600": 0.575
+   }
+  },
+  {
+   "key": "bot:2569",
+   "dial": 2569,
+   "measured": 1561.218974982707,
+   "interval": [
+    1485.007134825287,
+    1674.0128531409964
+   ],
+   "scores": {
+    "sf:1320": 0.65,
+    "sf:1600": 0.45,
+    "sf:1900": 0.175,
+    "sf:2200": 0.075,
+    "sf:2500": 0.05,
+    "bot:1500": 0.8,
+    "bot:2893": 0.075
+   }
+  },
+  {
+   "key": "bot:2600",
+   "dial": 2600,
+   "measured": 1597.5985565733295,
+   "interval": [
+    1508.7702918203188,
+    1673.3624963493755
+   ],
+   "scores": {
+    "sf:1600": 0.25,
+    "sf:1900": 0.125,
+    "sf:2200": 0.15,
+    "bot:2500": 0.42500000000000004,
+    "bot:2700": 0.4
    }
   },
   {
    "key": "bot:2700",
    "dial": 2700,
-   "measured": 1841.6407096244855,
+   "measured": 1806.433421689688,
    "interval": [
-    1753.8626788785266,
-    1946.3210013485243
+    1727.094242269336,
+    1899.123777949877
    ],
    "scores": {
     "sf:1600": 0.45,
@@ -779,23 +1499,60 @@
     "sf:2200": 0.2,
     "sf:2500": 0.175,
     "bot:2500": 0.65,
-    "bot:2900": 0.25
+    "bot:2900": 0.25,
+    "bot:2600": 0.6,
+    "bot:2800": 0.325
+   }
+  },
+  {
+   "key": "bot:2800",
+   "dial": 2800,
+   "measured": 1974.9487706043046,
+   "interval": [
+    1874.5420624283672,
+    2060.6348623030394
+   ],
+   "scores": {
+    "sf:1600": 0.675,
+    "sf:1900": 0.525,
+    "sf:2200": 0.4,
+    "sf:2500": 0.2,
+    "bot:2700": 0.675,
+    "bot:2900": 0.3
+   }
+  },
+  {
+   "key": "bot:2893",
+   "dial": 2893,
+   "measured": 2149.785324188454,
+   "interval": [
+    2036.10272300288,
+    2265.349214692171
+   ],
+   "scores": {
+    "sf:1320": 1.0,
+    "sf:1600": 0.85,
+    "sf:1900": 0.55,
+    "sf:2200": 0.625,
+    "sf:2500": 0.325,
+    "bot:2569": 0.925
    }
   },
   {
    "key": "bot:2900",
    "dial": 2900,
-   "measured": 2143.5887373471023,
+   "measured": 2134.2320636053687,
    "interval": [
-    2028.3025958938988,
-    2285.0863460227138
+    2025.6921472129022,
+    2235.9911440794112
    ],
    "scores": {
     "sf:1600": 0.7,
     "sf:1900": 0.7,
     "sf:2200": 0.475,
     "sf:2500": 0.525,
-    "bot:2700": 0.75
+    "bot:2700": 0.75,
+    "bot:2800": 0.7
    }
   }
  ],
@@ -808,203 +1565,339 @@
  ],
  "anchored": true,
  "dial": {
-  "spearman": 0.9818181818181818,
-  "slope": 0.539956497868541,
+  "spearman": 0.9824561403508772,
+  "slope": 0.5188033602217088,
   "steps": [
    {
     "from": "bot:500",
+    "to": "bot:635",
+    "dial_gap": 135,
+    "measured_gap": 255.29095488500775,
+    "prob_stronger": 0.91
+   },
+   {
+    "from": "bot:635",
     "to": "bot:700",
-    "dial_gap": 200,
-    "measured_gap": 470.6132517852943,
-    "prob_stronger": 1.0
+    "dial_gap": 65,
+    "measured_gap": 208.73310722825204,
+    "prob_stronger": 0.97
    },
    {
     "from": "bot:700",
     "to": "bot:900",
     "dial_gap": 200,
-    "measured_gap": 217.22887388863785,
+    "measured_gap": 215.75152432197535,
     "prob_stronger": 1.0
    },
    {
     "from": "bot:900",
     "to": "bot:1200",
     "dial_gap": 300,
-    "measured_gap": 132.85621250961321,
-    "prob_stronger": 1.0
+    "measured_gap": 137.40902218666338,
+    "prob_stronger": 0.995
    },
    {
     "from": "bot:1200",
     "to": "bot:1500",
     "dial_gap": 300,
-    "measured_gap": -6.919839452798669,
-    "prob_stronger": 0.455
+    "measured_gap": 12.125404471144975,
+    "prob_stronger": 0.585
    },
    {
     "from": "bot:1500",
     "to": "bot:1800",
     "dial_gap": 300,
-    "measured_gap": 40.88498427794889,
-    "prob_stronger": 0.795
+    "measured_gap": 23.231464839678665,
+    "prob_stronger": 0.725
    },
    {
     "from": "bot:1800",
+    "to": "bot:1950",
+    "dial_gap": 150,
+    "measured_gap": 81.449855706471,
+    "prob_stronger": 0.93
+   },
+   {
+    "from": "bot:1950",
     "to": "bot:2100",
-    "dial_gap": 300,
-    "measured_gap": 286.7759772135885,
+    "dial_gap": 150,
+    "measured_gap": 188.59928355077295,
     "prob_stronger": 1.0
    },
    {
     "from": "bot:2100",
+    "to": "bot:2200",
+    "dial_gap": 100,
+    "measured_gap": -101.68206211545271,
+    "prob_stronger": 0.015
+   },
+   {
+    "from": "bot:2200",
     "to": "bot:2300",
-    "dial_gap": 200,
-    "measured_gap": -3.0647773770176627,
-    "prob_stronger": 0.45
+    "dial_gap": 100,
+    "measured_gap": 72.85595284689157,
+    "prob_stronger": 0.955
    },
    {
     "from": "bot:2300",
+    "to": "bot:2400",
+    "dial_gap": 100,
+    "measured_gap": 12.609085688684445,
+    "prob_stronger": 0.57
+   },
+   {
+    "from": "bot:2400",
     "to": "bot:2500",
-    "dial_gap": 200,
-    "measured_gap": 121.49075911908471,
-    "prob_stronger": 0.995
+    "dial_gap": 100,
+    "measured_gap": 96.00750898068736,
+    "prob_stronger": 0.985
    },
    {
     "from": "bot:2500",
+    "to": "bot:2569",
+    "dial_gap": 69,
+    "measured_gap": -72.81716485855645,
+    "prob_stronger": 0.16
+   },
+   {
+    "from": "bot:2569",
+    "to": "bot:2600",
+    "dial_gap": 31,
+    "measured_gap": 36.379581590622365,
+    "prob_stronger": 0.71
+   },
+   {
+    "from": "bot:2600",
     "to": "bot:2700",
-    "dial_gap": 200,
-    "measured_gap": 165.4678915927891,
-    "prob_stronger": 0.995
+    "dial_gap": 100,
+    "measured_gap": 208.83486511635851,
+    "prob_stronger": 1.0
    },
    {
     "from": "bot:2700",
+    "to": "bot:2800",
+    "dial_gap": 100,
+    "measured_gap": 168.51534891461665,
+    "prob_stronger": 0.995
+   },
+   {
+    "from": "bot:2800",
+    "to": "bot:2893",
+    "dial_gap": 93,
+    "measured_gap": 174.83655358414944,
+    "prob_stronger": 0.99
+   },
+   {
+    "from": "bot:2893",
     "to": "bot:2900",
-    "dial_gap": 200,
-    "measured_gap": 301.94802772261687,
-    "prob_stronger": 1.0
+    "dial_gap": 7,
+    "measured_gap": -15.553260583085375,
+    "prob_stronger": 0.45
    }
   ]
  },
  "terminations": {
-  "adjudicated (decisive advantage)": 594,
-  "checkmate": 202,
-  "threefold repetition": 23,
-  "insufficient material": 13,
-  "stalemate": 5,
+  "adjudicated (decisive advantage)": 1311,
+  "checkmate": 432,
+  "threefold repetition": 58,
+  "insufficient material": 26,
+  "stalemate": 10,
   "fifty-move rule": 3
  },
- "adjudicated_share": 0.7071428571428572,
+ "adjudicated_share": 0.7125,
  "calibration": {
   "anchor": 1500,
   "step": 50,
   "min": 700,
-  "max": 2400,
+  "max": 2350,
   "points": [
    {
     "input": 500,
-    "measured": 416.3073760673452,
-    "low": 78.26253833933971,
-    "high": 594.1510096386105,
-    "fitted": 416.3073760673452,
-    "label": 682.6392728649878,
+    "measured": 431.65503725048677,
+    "low": 138.55138176264813,
+    "high": 632.6331879845379,
+    "fitted": 431.65503725048677,
+    "label": 670.6899869069564,
+    "temperature": null,
+    "min_prob": null
+   },
+   {
+    "input": 635,
+    "measured": 686.9459921354945,
+    "low": 453.213010626875,
+    "high": 880.1701081795978,
+    "fitted": 686.9459921354945,
+    "label": 925.9809417919644,
     "temperature": null,
     "min_prob": null
    },
    {
     "input": 700,
-    "measured": 886.9206278526395,
-    "low": 702.1540688652876,
-    "high": 1008.1029021446174,
-    "fitted": 886.9206278526395,
-    "label": 1153.252524650282,
+    "measured": 895.6790993637466,
+    "low": 742.1842737112514,
+    "high": 1046.1725915751708,
+    "fitted": 895.6790993637466,
+    "label": 1134.7140490202162,
     "temperature": null,
     "min_prob": null
    },
    {
     "input": 900,
-    "measured": 1104.1495017412774,
-    "low": 1003.7907571847753,
-    "high": 1183.4012266498135,
-    "fitted": 1104.1495017412774,
-    "label": 1370.4813985389198,
+    "measured": 1111.430623685722,
+    "low": 980.336552639633,
+    "high": 1197.7347028377226,
+    "fitted": 1111.430623685722,
+    "label": 1350.4655733421916,
     "temperature": null,
     "min_prob": null
    },
    {
     "input": 1200,
-    "measured": 1237.0057142508906,
-    "low": 1156.250601408837,
-    "high": 1328.890125518539,
-    "fitted": 1233.6681032023573,
-    "label": 1499.9999999999998,
+    "measured": 1248.8396458723853,
+    "low": 1155.885568229393,
+    "high": 1314.5143631033054,
+    "fitted": 1248.8396458723853,
+    "label": 1487.8745955288553,
     "temperature": null,
     "min_prob": null
    },
    {
     "input": 1500,
-    "measured": 1230.085874798092,
-    "low": 1137.5570338571235,
-    "high": 1316.4111768243608,
-    "fitted": 1233.6681032023573,
-    "label": 1499.9999999999998,
+    "measured": 1260.9650503435303,
+    "low": 1185.567765987449,
+    "high": 1330.6121620584688,
+    "fitted": 1260.9650503435303,
+    "label": 1500.0000000000002,
     "temperature": null,
     "min_prob": null
    },
    {
     "input": 1800,
-    "measured": 1270.9708590760408,
-    "low": 1196.883323008133,
-    "high": 1364.1474781100958,
-    "fitted": 1270.9708590760408,
-    "label": 1537.3027558736837,
+    "measured": 1284.196515183209,
+    "low": 1214.3437593824694,
+    "high": 1350.9057806007636,
+    "fitted": 1284.196515183209,
+    "label": 1523.231464839679,
+    "temperature": null,
+    "min_prob": null
+   },
+   {
+    "input": 1950,
+    "measured": 1365.64637088968,
+    "low": 1241.949573550173,
+    "high": 1448.7603544125193,
+    "fitted": 1365.64637088968,
+    "label": 1604.6813205461497,
     "temperature": null,
     "min_prob": null
    },
    {
     "input": 2100,
-    "measured": 1557.7468362896293,
-    "low": 1477.6867849519263,
-    "high": 1652.9178196848825,
-    "fitted": 1556.169782484193,
-    "label": 1822.5016792818358,
+    "measured": 1554.2456544404529,
+    "low": 1496.405695973978,
+    "high": 1632.7968389400157,
+    "fitted": 1515.319125067088,
+    "label": 1754.3540747235577,
+    "temperature": null,
+    "min_prob": null
+   },
+   {
+    "input": 2200,
+    "measured": 1452.5635923250002,
+    "low": 1355.0977936657703,
+    "high": 1528.2744447550192,
+    "fitted": 1515.319125067088,
+    "label": 1754.3540747235577,
     "temperature": null,
     "min_prob": null
    },
    {
     "input": 2300,
-    "measured": 1554.6820589126116,
-    "low": 1460.755371446824,
-    "high": 1630.9511924274664,
-    "fitted": 1556.169782484193,
-    "label": 1822.5016792818358,
+    "measured": 1525.4195451718917,
+    "low": 1463.9364471489537,
+    "high": 1599.2535824438246,
+    "fitted": 1525.4195451718917,
+    "label": 1764.4544948283612,
+    "temperature": null,
+    "min_prob": null
+   },
+   {
+    "input": 2400,
+    "measured": 1538.0286308605762,
+    "low": 1464.9200207447275,
+    "high": 1619.7342080677472,
+    "fitted": 1538.0286308605762,
+    "label": 1777.0635805170461,
     "temperature": null,
     "min_prob": null
    },
    {
     "input": 2500,
-    "measured": 1676.1728180316964,
-    "low": 1592.2881669091248,
-    "high": 1759.4445527642408,
-    "fitted": 1676.1728180316964,
-    "label": 1942.504714829339,
+    "measured": 1634.0361398412635,
+    "low": 1562.050137112384,
+    "high": 1714.7519993299566,
+    "fitted": 1602.647844331965,
+    "label": 1841.6827939884345,
+    "temperature": null,
+    "min_prob": null
+   },
+   {
+    "input": 2569,
+    "measured": 1561.218974982707,
+    "low": 1485.007134825287,
+    "high": 1674.0128531409964,
+    "fitted": 1602.647844331965,
+    "label": 1841.6827939884345,
+    "temperature": null,
+    "min_prob": null
+   },
+   {
+    "input": 2600,
+    "measured": 1597.5985565733295,
+    "low": 1508.7702918203188,
+    "high": 1673.3624963493755,
+    "fitted": 1602.647844331965,
+    "label": 1841.6827939884345,
     "temperature": null,
     "min_prob": null
    },
    {
     "input": 2700,
-    "measured": 1841.6407096244855,
-    "low": 1753.8626788785266,
-    "high": 1946.3210013485243,
-    "fitted": 1841.6407096244855,
-    "label": 2107.9726064221286,
+    "measured": 1806.433421689688,
+    "low": 1727.094242269336,
+    "high": 1899.123777949877,
+    "fitted": 1806.433421689688,
+    "label": 2045.4683713461575,
+    "temperature": null,
+    "min_prob": null
+   },
+   {
+    "input": 2800,
+    "measured": 1974.9487706043046,
+    "low": 1874.5420624283672,
+    "high": 2060.6348623030394,
+    "fitted": 1974.9487706043046,
+    "label": 2213.983720260774,
+    "temperature": null,
+    "min_prob": null
+   },
+   {
+    "input": 2893,
+    "measured": 2149.785324188454,
+    "low": 2036.10272300288,
+    "high": 2265.349214692171,
+    "fitted": 2141.339482767522,
+    "label": 2380.3744324239915,
     "temperature": null,
     "min_prob": null
    },
    {
     "input": 2900,
-    "measured": 2143.5887373471023,
-    "low": 2028.3025958938988,
-    "high": 2285.0863460227138,
-    "fitted": 2143.5887373471023,
-    "label": 2409.9206341447452,
+    "measured": 2134.2320636053687,
+    "low": 2025.6921472129022,
+    "high": 2235.9911440794112,
+    "fitted": 2141.339482767522,
+    "label": 2380.3744324239915,
     "temperature": null,
     "min_prob": null
    }

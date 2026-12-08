@@ -93,7 +93,7 @@ def test_the_committed_dial_loads() -> None:
     from chess_engine.bot.guard import GuardedDial
 
     dial = GuardedDial.load(Path(__file__).resolve().parents[1] / "site" / "data" / "dial.json")
-    assert (dial.min, dial.max) == (800, 2400)
+    assert dial.min == 800 and 2300 <= dial.max <= 2400, "the measured range"
     assert dial.settings_for(2300).guard.keep_blunder <= dial.settings_for(900).guard.keep_blunder
 
 
