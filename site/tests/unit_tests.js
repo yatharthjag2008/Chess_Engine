@@ -17,7 +17,7 @@ import { classify, describeSide, evalGraph, gameAccuracy, keyMoments, moveAccura
 import { MATE_CP, finishedEval } from "../js/stockfish.js";
 import { coachGame, explainLevel, explainMistake, hangingPieces, newlyHanging } from "../js/coach.js";
 import { HintBudget, HintEngine, detailFor, makeHint, moveThemes, threatenedPiece } from "../js/hints.js";
-import { pendingCount, track } from "../js/analytics.js";
+import { clearPending, countVisitor, pendingCount, track } from "../js/analytics.js";
 import { guardIsOn, guardWeights, guardedChances, moveClass } from "../js/guard.js";
 import { ADAPTIVE, LiveAdjuster, botRatingFor, expectedScore, readProfile, recordGame, scoreFor,
          updateRating } from "../js/adaptive.js";
@@ -814,14 +814,34 @@ test("tracking: an action is counted as a path and a title only, and waits for t
   window.goatcounter = { count: (event) => sent.push(event) };
   try {
     await new Promise((resolve) => setTimeout(resolve, 1100));
-    equal(sent, [{ path: "game-start/1500/5min", title: "Game started", event: true }], "sent once the script is there");
+    equal(sent, [{ path: "game-start/1500/5min", title: "Game started", event: true, no_session: true }],
+          "sent once the script is there, counted every time (not once per session)");
     equal(pendingCount(), 0);
     equal(track("review/run", "Review run"), true);
-    equal(sent[1], { path: "review/run", title: "Review run", event: true });
+    equal(sent[1], { path: "review/run", title: "Review run", event: true, no_session: true });
     window.goatcounter = { count: () => { throw new Error("blocked"); } };
     equal(track("hint/nudge"), true, "a failing counter never breaks the page");
   } finally {
     delete window.goatcounter;
+  }
+});
+
+test("tracking: a browser is counted as a new visitor once, and never without somewhere to remember it", () => {
+  clearPending();
+  const memory = {};
+  const storage = { getItem: (k) => (k in memory ? memory[k] : null), setItem: (k, v) => { memory[k] = v; },
+                    removeItem: (k) => { delete memory[k]; } };
+  const flag = stored("human-chess-site.counted", storage);
+  try {
+    equal(countVisitor(flag), true, "first visit: counted");
+    equal(pendingCount(), 1);
+    equal(countVisitor(flag), false, "later visits: not again");
+    equal(pendingCount(), 1);
+    const full = stored("human-chess-site.counted", { getItem: () => null, setItem: () => { throw new Error("full"); } });
+    equal(countVisitor(full), false, "nothing can be remembered: not counted (it would count on every page)");
+    equal(pendingCount(), 1);
+  } finally {
+    clearPending();
   }
 });
 

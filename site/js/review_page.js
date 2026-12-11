@@ -10,7 +10,7 @@ import { loadModel } from "./engine.js";
 import { coachGame } from "./coach.js";
 import { estimateFromBucketLL, loadRatingData } from "./rating.js";
 import { ScoringPool, scoreSide } from "./pool.js";
-import { track } from "./analytics.js";
+import { countVisitor, track } from "./analytics.js";
 import { stored } from "./storage.js";
 
 const $ = (id) => document.getElementById(id);
@@ -546,4 +546,7 @@ export async function init() {
   if (window.location.hash === "#game") await openHandedGame();
 }
 
-if (document.getElementById("review-form") && !window.__noAutoInit) init();
+if (document.getElementById("review-form") && !window.__noAutoInit) {
+  countVisitor();                                        // unique users: once per browser
+  init();
+}

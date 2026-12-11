@@ -6,7 +6,7 @@ import { playerGames } from "./games.js";
 import { SOURCES, fetchGames } from "./imports.js";
 import { stored } from "./storage.js";
 import { ScoringPool, scoreSide } from "./pool.js";
-import { track } from "./analytics.js";
+import { countVisitor, track } from "./analytics.js";
 
 const handoff = stored("human-chess-site.analyse");   // a game handed over by the play page
 import { describeEstimate, estimateFromBucketLL, loadRatingData, moveBucketLL, opponentFits } from "./rating.js";
@@ -219,4 +219,7 @@ export async function openHandedGame() {
   return estimate();
 }
 
-if (document.getElementById("estimate-form") && !window.__noAutoInit) init();
+if (document.getElementById("estimate-form") && !window.__noAutoInit) {
+  countVisitor();                                        // unique users: once per browser
+  init();
+}

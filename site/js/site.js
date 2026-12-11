@@ -12,7 +12,7 @@ import { loadOpenings, openingOf } from "./openings.js";
 import { PRESETS, parsePosition } from "./position.js";
 import { ADAPTIVE, LiveAdjuster, botRatingFor, readProfile, recordGame, scoreFor } from "./adaptive.js";
 import { loadDial, makeDial } from "./dial.js";
-import { track } from "./analytics.js";
+import { countVisitor, track } from "./analytics.js";
 import { HINTS, HintBudget, HintEngine } from "./hints.js";
 import { StockfishAnalyzer } from "./stockfish.js";
 
@@ -1079,4 +1079,7 @@ export function restore(snap = saved.game.load()) {
   return true;
 }
 
-if (document.getElementById("board") && !window.__noAutoInit) init();
+if (document.getElementById("board") && !window.__noAutoInit) {
+  countVisitor();                                        // unique users: once per browser
+  init();
+}

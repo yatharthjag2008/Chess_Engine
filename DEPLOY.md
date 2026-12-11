@@ -22,6 +22,10 @@ Elo-dial validation (`scripts/elo_validation.py`) of the model the site runs.
   `http://localhost:8001`.
 - **One-time setup on GitHub**: Settings → Pages → Build and deployment → Source: **GitHub Actions** (as for any
   Pages site published by a workflow).
+- **Usage**: the site counts visits, unique users (each browser once) and actions such as games started and
+  finished with GoatCounter (`site/js/analytics.js`; no cookies, nothing personal). See them on the GoatCounter
+  dashboard, or all together with `python scripts/site_stats.py --days 30` after setting `GOATCOUNTER_TOKEN` to an
+  API key (on goatcounter.com: your user name → API → New API key).
 
 Only playing is on the website. Reviews, hints, the coach, adaptive difficulty and styles need Stockfish and the
 Python server, so they run on your computer (below).

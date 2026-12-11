@@ -1,0 +1,122 @@
+"""How the website is used: visits, unique users and games played, read from GoatCounter's API.
+
+The site counts with GoatCounter (site/js/analytics.js). This script adds those counts up for a period:
+  - visits: page loads, as GoatCounter counts them (a page reloaded within 8 hours by the same visitor counts once);
+  - unique users: browsers that opened the site for the first time ("visitor/new"), counted since 2026-12-11;
+  - games started and finished ("game-start/...", "game-end/win|loss|draw"), by strength and clock.
+Before 2026-12-11 a game was counted only once per visitor every 8 hours, so older game counts are too low.
+
+Needs a GoatCounter API key in GOATCOUNTER_TOKEN: on goatcounter.com, your user name (top right) -> API ->
+New API key, with permission to read statistics.
+
+Usage:
+    python scripts/site_stats.py                     # the last 30 days
+    python scripts/site_stats.py --days 7
+    python scripts/site_stats.py --since 2026-12-05  # since the site started counting
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from collections import Counter
+from datetime import datetime, timedelta, timezone
+
+SITE = "https://yatharthjaggi.goatcounter.com"
+VISITOR_NEW = "visitor/new"
+
+
+def fetch_hits(token: str, start: datetime, end: datetime, site: str = SITE, opener=urllib.request.urlopen) -> list[dict]:
+    """Every path's count for the period, paging through /api/v0/stats/hits (100 paths a page)."""
+    hits: list[dict] = []
+    seen: set[int] = set()
+    while True:
+        query = {"start": start.strftime("%Y-%m-%dT%H:00:00Z"), "end": end.strftime("%Y-%m-%dT%H:00:00Z"),
+                 "limit": 100}
+        if seen:
+            query["exclude_paths"] = ",".join(str(i) for i in sorted(seen))
+        request = urllib.request.Request(f"{site}/api/v0/stats/hits?{urllib.parse.urlencode(query)}",
+                                         headers={"Authorization": f"Bearer {token}",
+                                                  "Content-Type": "application/json"})
+        with opener(request) as response:
+            page = json.load(response)
+        fresh = [hit for hit in page.get("hits") or [] if hit.get("path_id") not in seen]
+        hits.extend(fresh)
+        seen.update(hit.get("path_id") for hit in fresh)
+        if not page.get("more") or not fresh:            # done, or the server ignored the paging: stop either way
+            return hits
+        time.sleep(0.3)                                  # GoatCounter allows 4 requests a second
+
+
+def summarise(hits: list[dict]) -> dict:
+    """Visits, unique users and games from GoatCounter's per-path counts."""
+    visits = sum(hit["count"] for hit in hits if not hit.get("event"))
+    events = Counter()
+    for hit in hits:
+        if hit.get("event"):
+            events[hit["path"].strip("/")] += hit["count"]
+    started = {path: n for path, n in events.items() if path.startswith("game-start/")}
+    finished = Counter()
+    for path, n in events.items():
+        if path.startswith("game-end/"):
+            finished[path.split("/")[1]] += n
+    by_strength, by_clock = Counter(), Counter()
+    for path, n in started.items():
+        parts = path.split("/")                          # game-start/<rating>/<clock>[/from-position][/<adaptive>]
+        if len(parts) > 2:
+            by_strength[parts[1]] += n
+            by_clock[parts[2]] += n
+    return {"visits": visits, "unique_users": events[VISITOR_NEW],
+            "games_started": sum(started.values()), "games_finished": sum(finished.values()),
+            "results": dict(finished), "by_strength": dict(by_strength), "by_clock": dict(by_clock),
+            "pages": {hit["path"]: hit["count"] for hit in hits if not hit.get("event")}}
+
+
+def render(stats: dict, start: datetime, end: datetime) -> str:
+    lines = [f"Website usage, {start:%Y-%m-%d} to {end:%Y-%m-%d}",
+             f"  Visits          {stats['visits']:>7,}",
+             f"  Unique users    {stats['unique_users']:>7,}   (new browsers; counted since 2026-12-11)",
+             f"  Games started   {stats['games_started']:>7,}",
+             f"  Games finished  {stats['games_finished']:>7,}"
+             + (f"   ({', '.join(f'{k} {v}' for k, v in sorted(stats['results'].items()))})"
+                if stats["results"] else "")]
+    for title, counts, key in [("Games by strength", stats["by_strength"], lambda kv: int(kv[0]) if kv[0].isdigit() else 0),
+                               ("Games by clock", stats["by_clock"], lambda kv: -kv[1]),
+                               ("Visits by page", stats["pages"], lambda kv: -kv[1])]:
+        if counts:
+            lines.append(f"{title}: " + ", ".join(f"{k} {v}" for k, v in sorted(counts.items(), key=key)))
+    return "\n".join(lines)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("--days", type=int, default=30, help="the last N days (default 30)")
+    parser.add_argument("--since", help="start date, YYYY-MM-DD (instead of --days)")
+    parser.add_argument("--json", action="store_true", help="print the numbers as JSON")
+    args = parser.parse_args(argv)
+    token = os.environ.get("GOATCOUNTER_TOKEN")
+    if not token:
+        print("Set GOATCOUNTER_TOKEN to a GoatCounter API key (your user name -> API -> New API key).", file=sys.stderr)
+        return 2
+    end = datetime.now(timezone.utc) + timedelta(hours=1)
+    start = (datetime.strptime(args.since, "%Y-%m-%d").replace(tzinfo=timezone.utc) if args.since
+             else end - timedelta(days=args.days))
+    try:
+        hits = fetch_hits(token, start, end)
+    except urllib.error.HTTPError as err:
+        reason = {401: "the API key is wrong", 403: "the API key may not read statistics"}.get(err.code, err.reason)
+        print(f"GoatCounter refused: HTTP {err.code} ({reason}).", file=sys.stderr)
+        return 1
+    stats = summarise(hits)
+    print(json.dumps(stats, indent=2) if args.json else render(stats, start, end))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
