@@ -1,0 +1,32 @@
+# A bigger model on 20x more games, on a free Google Colab GPU: notebooks/colab_train.ipynb runs it.
+# Only settings that differ from default.yaml are listed here.
+# Usage (the notebook does this): python scripts/train.py --config configs/colab.yaml --run-name colab_128x10
+#
+# Sizes for 1,000,000 games (the laptop model saw 50,000): ~70M positions, ~3 GB of compressed shards on disk.
+# That is ~13 GB in memory, more than a free Colab machine has, so training streams the shards one at a time.
+# Free Colab sessions end after a few hours: the notebook keeps checkpoints on Google Drive and resumes.
+
+data:
+  sample:
+    enabled: true
+    max_games: 1000000             # the first million accepted blitz games of the month (~2.3M read)
+  dataset:
+    workers: 2                     # a free Colab machine has 2 CPU cores
+
+model:
+  channels: 128
+  residual_blocks: 10
+
+training:
+  device: cuda
+  batch_size: 1024
+  epochs: 1                        # one pass over ~67M positions is already ~26x what the laptop model saw;
+                                   # more passes help less than more games, and cost more free-GPU sessions
+  learning_rate: 0.002
+  warmup_steps: 2000
+  in_memory: false                 # stream shards: the whole split does not fit in a free Colab machine's memory
+  prefetch_batches: 8
+  eval_every_steps: 5000
+  val_max_positions: 100000
+  checkpoint_every_steps: 1000     # ~1M positions: little is lost when Colab ends a session
+  keep_checkpoints: 2

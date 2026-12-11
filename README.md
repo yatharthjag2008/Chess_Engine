@@ -249,10 +249,13 @@ are not under-learned. Batches are decoded on a background thread.
 ```bash
 python scripts/train.py --config configs/laptop.yaml --run-name laptop_64x6   # the ~2 h CPU reference run
 python scripts/train.py --max-minutes 60 --threads 4                         # any run, stopped after an hour
-python scripts/train.py --config configs/full.yaml --run-name full_v1        # GPU / Colab
+python scripts/train.py --config configs/full.yaml --run-name full_v1        # a big GPU (the whole month)
+python scripts/train.py --config configs/colab.yaml --run-name colab_128x10  # a free Colab GPU (1M games)
 python scripts/train.py --resume laptop_64x6                                 # continue exactly where it stopped
 python scripts/plot_training.py laptop_64x6                                 # curves -> reports/training/
 ```
+
+**On a free Colab GPU:** [notebooks/colab_train.ipynb](notebooks/colab_train.ipynb) ([open in Colab](https://colab.research.google.com/github/yatharthjag2008/Chess_Engine/blob/main/notebooks/colab_train.ipynb)) builds a 1,000,000-game dataset and trains the 128x10 model with `configs/colab.yaml`, keeping the dataset and the run on Google Drive so each new session continues where the last one stopped.
 
 Each run gets a directory `checkpoints/<run>/` with the config it was started with, a `metrics.jsonl` log
 (train and validation lines, readable while the run is going), step checkpoints for resuming,
