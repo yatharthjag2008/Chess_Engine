@@ -1621,7 +1621,7 @@ on 1,000,000 games, 20x the laptop sample, on a free Colab T4 with `configs/cola
 The first run (`colab_128x10`) started on 2026-12-11. Expected: 2-3 hours to build the data, 2-4 hours to train,
 over about two sessions. When it finishes, it is compared with `laptop_64x6` on the same test games (the
 train/val/test split hashes game ids, so neither model trained on them), and the dial is re-checked before the
-bot or the site switch to it. In the browser the bigger model costs about 4x the laptop model per move.
+bot or the site switch to it. In the browser a pass of the bigger model takes about 9-15 ms (below).
 
 ### Counting games and unique users
 
@@ -1631,3 +1631,26 @@ flag kept in the browser; no identifier is sent), which counts unique users from
 `scripts/site_stats.py` adds up visits, unique users and games from GoatCounter's API (needs `GOATCOUNTER_TOKEN`).
 Not yet checked live: `no_session` is thinly documented (two games in a row should add 2), and the script's
 paging has not met the real API.
+
+### The website's network in WebAssembly SIMD (2026-12-11)
+
+Nearly all of a network pass is its 3x3 convolutions. In plain JavaScript they were near what one core does one
+number at a time (about 3.4 billion multiply-adds a second at best; four rearrangements of the loops gained at most
+1.3x). `site/js/simd.js` now runs them in WebAssembly SIMD, four numbers per instruction: a module of about 700 bytes
+written out instruction by instruction in JavaScript (no compiler, no build step), doing im2col and then a matrix
+product that keeps 2 output channels x 16 squares of sums in registers. `engine.js` copies the convolution weights
+into its memory when the model loads; browsers without WebAssembly SIMD (before Safari 16.4, Chrome 91, Firefox 89)
+keep the JavaScript convolutions.
+
+Measured with `scripts/bench_site.py` (headless Chrome, this laptop; the 128x10 row uses an untrained model of the
+Colab size, which runs at the same speed as a trained one, and varied 9-15 ms between runs with the laptop's load):
+
+| | per pass, JavaScript | per pass, SIMD | one side of a 60-move game, with workers |
+|---|---:|---:|---:|
+| laptop_64x6 (the site's model) | 13.0 ms | 2.0 ms | 2.05 s -> 0.37 s |
+| 128x10 (the Colab model) | 79-110 ms | 9-15 ms | about 2.1 s |
+
+So the Colab-size model on the site would be as fast as the small one was before this change. The sums are float32
+rather than JavaScript's float64, so probabilities move by under 1e-5: an engine test compares the two paths (same
+likeliest move, differences under 1e-5, over 24 positions and ratings), and the PyTorch test vectors still pass for
+the trained model and a freshly exported one.

@@ -226,8 +226,10 @@ export class Model {
     if (!this.simd) return conv(x, cin, this.t(`${name}.w`), this.t(`${name}.b`), cout, 3);
     const { kernel, heap, layout, xp, col, y } = this.simd;
     for (let c = 0; c < cin; c++) {                 // into the padded input; its zero border is never written
-      const src = c * 64, dst = xp + c * 100 + 11;
-      for (let r = 0; r < 8; r++) heap.set(x.subarray(src + r * 8, src + r * 8 + 8), dst + r * 10);
+      for (let r = 0; r < 8; r++) {
+        const src = c * 64 + r * 8, dst = xp + c * 100 + 11 + r * 10;
+        for (let f = 0; f < 8; f++) heap[dst + f] = x[src + f];
+      }
     }
     const at = layout.get(name);
     kernel.im2col(xp * 4, cin, col * 4);
