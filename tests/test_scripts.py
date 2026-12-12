@@ -260,7 +260,8 @@ def test_compare_models_script(tmp_path: Path, tiny_dataset: Path, capsys: pytes
     compare = _load("compare_models")
     out = tmp_path / "cmp.json"
     assert compare.main([str(run / "best_model.pt"), str(run / "final_model.pt"), "--config", str(config),
-                         "--dataset", str(tiny_dataset), "--json", str(out)]) == 0
+                         "--dataset", str(tiny_dataset), "--json", str(out), "--out", str(tmp_path / "report"),
+                         "--rating-sense-positions", "0"]) == 0
     printed = capsys.readouterr().out
     assert "cmp_final_model - cmp_best_model" in printed and out.is_file()
     with pytest.raises(SystemExit):
