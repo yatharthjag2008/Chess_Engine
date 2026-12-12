@@ -255,7 +255,7 @@ python scripts/train.py --resume laptop_64x6                                 # c
 python scripts/plot_training.py laptop_64x6                                 # curves -> reports/training/
 ```
 
-**On a free Colab GPU:** [notebooks/colab_train.ipynb](notebooks/colab_train.ipynb) ([open in Colab](https://colab.research.google.com/github/yatharthjag2008/Chess_Engine/blob/main/notebooks/colab_train.ipynb)) builds a 1,000,000-game dataset and trains the 128x10 model with `configs/colab.yaml`, keeping the dataset and the run on Google Drive so each new session continues where the last one stopped.
+**On a free Colab GPU:** [notebooks/colab_train.ipynb](notebooks/colab_train.ipynb) ([open in Colab](https://colab.research.google.com/github/yatharthjag2008/Chess_Engine/blob/main/notebooks/colab_train.ipynb)) builds a 1,000,000-game dataset and trains the 128x10 model with `configs/colab.yaml`, keeping the dataset and the run on Google Drive so each new session continues where the last one stopped. The dataset can be built on a CPU runtime to save GPU time, and pressing Stop once stops training with a checkpoint.
 
 Each run gets a directory `checkpoints/<run>/` with the config it was started with, a `metrics.jsonl` log
 (train and validation lines, readable while the run is going), step checkpoints for resuming,
