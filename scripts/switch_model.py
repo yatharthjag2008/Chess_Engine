@@ -28,8 +28,6 @@ The measurements use this computer's dataset (data/processed/...). If the new mo
 some of those positions may be ones it trained on; compare_models.py's leak check says how many.
 """
 
-from __future__ import annotations
-
 import argparse
 import json
 import re
