@@ -22,7 +22,7 @@ and lookups are binary searches, so 3 million training positions take a second o
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -47,12 +47,30 @@ class MoveFrequencyTable:
         return len(self.keys)
 
     @classmethod
-    def build(cls, keys: np.ndarray, moves: np.ndarray) -> MoveFrequencyTable:
-        """Count the moves played in each position (``keys`` and ``moves`` are per sample)."""
-        keys = np.asarray(keys, dtype=np.uint64)
-        moves = np.asarray(moves, dtype=np.int64)
+    def build(cls, keys: np.ndarray, moves: np.ndarray, part_size: int = 2_000_000) -> MoveFrequencyTable:
+        """Count the moves played in each position (``keys`` and ``moves`` are per sample).
+
+        Sorting needs several arrays as long as the input, so more than ``part_size`` samples are split by the
+        keys' top bits and each part is counted on its own. A key always falls in one part and the parts are
+        ranges of keys in order, so joining their tables gives exactly the table of the whole: 63M samples
+        then need about 1 GB at a time instead of about 10.
+        """
+        keys, moves = np.asarray(keys, dtype=np.uint64), np.asarray(moves)
         if len(keys) != len(moves):
             raise ValueError("keys and moves must have the same length")
+        bits = min(8, int(np.ceil(np.log2(len(keys) / part_size)))) if len(keys) > part_size else 0
+        if bits == 0:
+            return cls._count(keys, np.asarray(moves, dtype=np.int64))
+        top = (keys >> np.uint64(64 - bits)).astype(np.uint16)
+        parts = []
+        for part in range(1 << bits):
+            rows = np.flatnonzero(top == part)
+            parts.append(cls._count(keys[rows], np.asarray(moves[rows], dtype=np.int64)))
+        return cls(*(np.concatenate([getattr(t, f) for t in parts]) for f in ("keys", "best_move", "best_count",
+                                                                               "total")))
+
+    @classmethod
+    def _count(cls, keys: np.ndarray, moves: np.ndarray) -> MoveFrequencyTable:
         if len(keys) == 0:
             empty = np.zeros(0, dtype=np.int32)
             return cls(np.zeros(0, dtype=np.uint64), empty.astype(np.int16), empty, empty)
@@ -94,9 +112,27 @@ class BaselineResult:
 
 def build_frequency_tables(train: Samples) -> tuple[MoveFrequencyTable, MoveFrequencyTable]:
     """Most-common-move tables from training samples: by position, and by (position, mover's bucket)."""
-    keys = sample_keys(train)
-    moves = train["move"]
-    return MoveFrequencyTable.build(keys, moves), MoveFrequencyTable.build(combine_keys(keys, train["bucket"]), moves)
+    return frequency_tables_from_shards([train])
+
+
+def frequency_tables_from_shards(shards: Iterable[Samples]) -> tuple[MoveFrequencyTable, MoveFrequencyTable]:
+    """:func:`build_frequency_tables` over samples read one shard at a time.
+
+    Only each sample's position key, move and bucket are kept (11 bytes instead of the ~190 of a whole sample),
+    so the training split of 1M games (63M positions, 12 GB as samples) fits in about 1 GB.
+    """
+    keys, moves, buckets = [], [], []
+    for shard in shards:
+        keys.append(sample_keys(shard))
+        moves.append(np.asarray(shard["move"], dtype=np.int16))
+        buckets.append(np.asarray(shard["bucket"], dtype=np.int8))
+    if not keys:
+        empty = MoveFrequencyTable.build(np.zeros(0, np.uint64), np.zeros(0, np.int16))
+        return empty, empty
+    all_keys, all_moves, all_buckets = np.concatenate(keys), np.concatenate(moves), np.concatenate(buckets)
+    del keys, moves, buckets
+    overall = MoveFrequencyTable.build(all_keys, all_moves)
+    return overall, MoveFrequencyTable.build(combine_keys(all_keys, all_buckets), all_moves)
 
 
 def random_baseline(table: PredictionTable) -> BaselineResult:

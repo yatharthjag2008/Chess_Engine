@@ -8,6 +8,7 @@ Usage:
     python scripts/evaluate.py laptop_64x6                     # a run name: its best_model.pt
     python scripts/evaluate.py checkpoints/laptop_64x6/final_model.pt
     python scripts/evaluate.py laptop_64x6 --max-positions 20000 --no-stockfish   # quick look
+    python scripts/evaluate.py colab_128x10 --config configs/colab.yaml --device cuda   # on a GPU (Colab)
 """
 
 from __future__ import annotations
@@ -49,6 +50,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--max-positions", type=int, default=None)
     parser.add_argument("--stockfish-positions", type=int, default=None)
     parser.add_argument("--no-stockfish", action="store_true", help="skip the Stockfish baseline")
+    parser.add_argument("--device", default="cpu", help="where the network runs: cpu or cuda")
     args = parser.parse_args(argv)
 
     try:
@@ -61,7 +63,7 @@ def main(argv: list[str] | None = None) -> int:
         model = find_model(args.model, cfg.paths.checkpoints_dir)
         print(f"Evaluating {model}", flush=True)
         evaluate_model(cfg, model, args.dataset, args.out, use_stockfish=not args.no_stockfish,
-                       log=lambda line: print(line, flush=True))
+                       log=lambda line: print(line, flush=True), device=args.device)
     except (ConfigError, EvaluationError, ModelFileError, FileNotFoundError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1

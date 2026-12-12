@@ -30,9 +30,10 @@ import numpy as np
 from chess_engine.config import PROJECT_ROOT, Config
 from chess_engine.data.dataset import PositionDataset
 from chess_engine.data.dataset_builder import dataset_output_dir
+from chess_engine.data.shards import read_shard
 from chess_engine.eval import plots
 from chess_engine.eval.baselines import (
-    build_frequency_tables,
+    frequency_tables_from_shards,
     most_common_move_baseline,
     random_baseline,
     summarize_baseline,
@@ -91,6 +92,7 @@ def evaluate_model(
     use_stockfish: bool = True,
     stockfish_command: str | list[str] | None = None,
     log: Logger = print,
+    device: str = "cpu",
 ) -> EvaluationOutput:
     """Run every evaluation step for the model at ``model_path`` (see the module docstring).
 
@@ -99,11 +101,12 @@ def evaluate_model(
         output_dir: Default: ``<reports_dir>/eval/<model name>``.
         use_stockfish: Run the Stockfish baseline if Stockfish can be found.
         stockfish_command: Engine command instead of the configured Stockfish (tests use a fake engine).
+        device: Where the network runs (``cuda`` on a GPU machine such as Colab).
     """
     start = time.perf_counter()
     e = cfg.evaluation
     model_path = Path(model_path)
-    loaded = load_model(model_path)
+    loaded = load_model(model_path, device)
     model, ratings = loaded.model, loaded.ratings
     labels = ratings.bucket_labels()
     dataset_dir = Path(dataset_dir) if dataset_dir is not None else dataset_output_dir(cfg)
@@ -124,7 +127,7 @@ def evaluate_model(
         raise EvaluationError(f"the {e.split} split is empty")
 
     done = step(f"Predicting {min(len(data), e.max_positions or len(data)):,} {e.split} positions")
-    table = predict_split(model, data, ratings, e.batch_size, max_positions=e.max_positions,
+    table = predict_split(model, data, ratings, e.batch_size, device=device, max_positions=e.max_positions,
                           calibration_bins=e.calibration_bins)
     table.save(output / "predictions.npz")
     done()
@@ -138,9 +141,9 @@ def evaluate_model(
                                "breakdowns": breakdowns(table, labels), "baselines": {}}
 
     done = step("Baselines: most common move (from the training split), random legal move")
-    train = PositionDataset(dataset_dir, "train").samples
-    overall_table, bucket_table = build_frequency_tables(train)
-    del train
+    # Shard by shard: a whole training split can be bigger than the machine's memory (1M games: 12 GB).
+    train_shards = PositionDataset(dataset_dir, "train", in_memory=False).shard_paths
+    overall_table, bucket_table = frequency_tables_from_shards(read_shard(path) for path in train_shards)
     common = most_common_move_baseline(table, overall_table)
     results["baselines"]["most_common_move"] = summarize_baseline(common, table, labels)
     results["baselines"]["most_common_move_same_rating"] = summarize_baseline(
@@ -176,7 +179,8 @@ def evaluate_model(
 
     if e.cross_rating_positions > 0:
         done = step(f"Cross-rating: {min(len(data), e.cross_rating_positions):,} positions x {len(labels)} ratings")
-        results["cross_rating"] = run_cross_rating(model, data, ratings, e.cross_rating_positions, e.batch_size)
+        results["cross_rating"] = run_cross_rating(model, data, ratings, e.cross_rating_positions, e.batch_size,
+                                                   device=device)
         done()
 
     results["calibration"] = move_calibration(table)
@@ -185,7 +189,7 @@ def evaluate_model(
         "model_name": model_name(model_path), "model_path": shown_path(model_path), "model_step": loaded.extra.get("step"),
         "dataset": shown_path(dataset_dir), "split": e.split, "positions": len(table),
         "games": int(len(np.unique(games))), "confidence": e.confidence, "bootstrap_samples": e.bootstrap_samples,
-        "stockfish": stockfish_note, "seconds": round(time.perf_counter() - start, 1),
+        "stockfish": stockfish_note, "device": device, "seconds": round(time.perf_counter() - start, 1),
     }
 
     _write_charts(results, labels, output)

@@ -97,3 +97,32 @@ def test_frequency_tables_from_real_samples(tiny_dataset) -> None:
     overall, by_bucket = build_frequency_tables(train)
     assert 0 < len(overall) <= len(by_bucket) <= len(train)
     assert overall.total.sum() == by_bucket.total.sum() == len(train)
+
+
+def test_frequency_tables_shard_by_shard_match_all_at_once(tiny_dataset) -> None:
+    """Reading the training split one shard at a time (it may not fit in memory) gives the same tables."""
+    from chess_engine.data.dataset import PositionDataset
+    from chess_engine.data.shards import read_shard
+    from chess_engine.eval.baselines import build_frequency_tables, frequency_tables_from_shards
+
+    data = PositionDataset(tiny_dataset, "train")
+    assert len(data.shard_paths) > 1
+    whole = build_frequency_tables(data.samples)
+    by_shard = frequency_tables_from_shards(read_shard(p) for p in data.shard_paths)
+    for a, b in zip(whole, by_shard):
+        for field in ("keys", "best_move", "best_count", "total"):
+            assert np.array_equal(getattr(a, field), getattr(b, field)), field
+    empty, empty_bucket = frequency_tables_from_shards([])
+    assert len(empty) == len(empty_bucket) == 0
+
+
+def test_a_table_built_in_parts_is_the_same_table() -> None:
+    rng = np.random.default_rng(3)
+    keys = rng.integers(0, 2**63, 5000, dtype=np.uint64) * np.uint64(2) + rng.integers(0, 2, 5000, dtype=np.uint64)
+    keys = np.concatenate([keys, keys[:2000], keys[:500]])          # repeated positions with different moves
+    moves = rng.integers(0, 40, len(keys))
+    whole = MoveFrequencyTable.build(keys, moves)
+    for part_size in (100, 999, 4000):                                # 2**8, 2**3 and 2**2 parts
+        parts = MoveFrequencyTable.build(keys, moves, part_size=part_size)
+        for field in ("keys", "best_move", "best_count", "total"):
+            assert np.array_equal(getattr(whole, field), getattr(parts, field)), (part_size, field)
