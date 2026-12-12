@@ -1665,3 +1665,24 @@ likeliest move in 99.94% of positions and top-1 against the human move at 41.83%
 distribution by 0.03% on average (0.18% at most). The test vectors come from a copy of the model holding exactly the
 rounded numbers (`half_precision_model`), so the browser still checks its arithmetic exactly; styles exported for a
 float16 site are checked against that same model.
+
+### One command to switch the website to a new model (2026-12-11)
+
+Moving the site to a newly trained model used to mean six scripts in the right order, two of which named the laptop
+model in their code. `scripts/switch_model.py <model file>` now runs them all:
+
+1. `accuracy_match.py --save` and 2. `fit_guard.py`: the carefulness and blunder guard per rating, fitted to this
+   model's moves;
+3. `evaluate_rating_estimation.py`: the temper of the "estimate my rating" feature for this model;
+4. `calibrate_dial.py`: the dial measured in games. For a model with no earlier games it now calibrates from
+   scratch: all 16 path positions against the Stockfish levels around the laptop model's measurements there (and
+   one stronger), plus every neighbour pair, 59 pairings and 1,180 games. The laptop model's dial is rebuilt byte
+   for byte as before;
+5. the site files: `site/data/dial.json`, `bot.model` in `configs/default.yaml`, `site/model/` and
+   `site/data/rating.json` (`build_rating_prior.py` now follows `bot.model` instead of a fixed folder), then the
+   site's tests.
+
+Each step is skipped once its result exists and is newer than what it used, so the run (most of a day on a laptop)
+can be stopped and continued; `--plan` lists the steps and which are done. Run on the current model, steps 1-4 were
+already done and step 5 rewrote the site files to the same bytes. The site's dial test now rebuilds the dial from
+the reports of whichever model `bot.model` names.

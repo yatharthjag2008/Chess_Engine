@@ -386,14 +386,14 @@ def render_comparison(r: dict[str, Any]) -> str:
     if better:
         best = better[0]
         lines += [
-            f"{best} is the better predictor. Before the bot and the website use it:",
+            f"{best} is the better predictor. To put it on the website (and the local app and the Lichess bot):",
             "",
-            f"1. Point `bot.model` in `configs/default.yaml` at `{r['models'][best]['path']}`.",
-            "2. Re-fit the blunder guard for it: `python scripts/accuracy_match.py --save`, then "
-            "`python scripts/fit_guard.py`.",
-            "3. Re-measure the dial in games: `python scripts/calibrate_dial.py` (hours; it writes "
-            "`site/data/dial.json`). The old model's settings will not carry over exactly.",
-            "4. Export it to the website: `python scripts/build_site.py --export`, run the site tests, commit.",
+            f"    python scripts/switch_model.py {r['models'][best]['path']}",
+            "",
+            "It measures what the bot needs with this model (mistakes per move and the blunder guard, the rating "
+            "estimate, the dial in games against Stockfish: most of a day on a laptop; stop it whenever and run the "
+            "same command to carry on), then updates the site files and runs their tests. `--plan` lists the steps "
+            "and which are done.",
         ]
     else:
         lines.append(f"Nothing to switch: no model is clearly better than {ref}.")

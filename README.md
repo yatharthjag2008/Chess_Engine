@@ -276,6 +276,7 @@ How often does the model predict the move a human actually played, at each ratin
 python scripts/evaluate.py laptop_64x6                  # the run's best model on the test split (~9 min on a laptop)
 python scripts/evaluate.py laptop_64x6 --no-stockfish --max-positions 20000   # quick look
 python scripts/compare_models.py laptop_64x6 colab_128x10   # same test positions: verdict, per rating, rating sense
+python scripts/switch_model.py checkpoints/colab_128x10/best_model.pt   # if better: dial, rating estimate, site files (hours, resumable)
 ```
 
 The evaluation writes `reports/eval/<run>_<model>/`: a Markdown `report.md`, `results.json` and four charts.

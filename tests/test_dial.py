@@ -75,7 +75,7 @@ def test_the_committed_dial_is_calibrated_to_game_strength() -> None:
 
     dial = json.loads((ROOT / "site" / "data" / "dial.json").read_text(encoding="utf-8"))
     assert dial["kind"] == "guarded" and dial["anchor"] == 1500
-    assert dial["min"] == 800 and 2300 <= dial["max"] <= 2400
+    assert 800 <= dial["min"] < 1500 < dial["max"] <= 2400
     points = dial["points"]
     labels, paths = [p["label"] for p in points], [p["path"] for p in points]
     assert labels == sorted(labels) and paths == sorted(paths)
@@ -85,8 +85,12 @@ def test_the_committed_dial_is_calibrated_to_game_strength() -> None:
     spec = importlib.util.spec_from_file_location("calibrate_dial", ROOT / "scripts" / "calibrate_dial.py")
     script = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(script)
-    fitted = json.loads((ROOT / "reports" / "accuracy" / "laptop_64x6" / "fitted_dial.json").read_text(encoding="utf-8"))
-    results = json.loads((ROOT / "reports" / "elo" / "laptop_64x6_best_model_calibration" / "results.json")
+    from chess_engine.config import load_config
+    from chess_engine.eval.evaluate import model_name
+
+    model = load_config().bot.model                  # the model the site runs, whose games built its dial
+    fitted = json.loads((ROOT / "reports" / "accuracy" / model.parent.name / "fitted_dial.json").read_text(encoding="utf-8"))
+    results = json.loads((ROOT / "reports" / "elo" / f"{model_name(model)}_calibration" / "results.json")
                          .read_text(encoding="utf-8"))
     assert script.calibrated_dial(calibrate(results["bots"], anchor=1500), script.build_path(fitted)) == dial,         "rebuilt from the logged measurements, the dial is the same"
 
