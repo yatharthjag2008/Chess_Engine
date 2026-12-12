@@ -1595,3 +1595,39 @@ Rank correlation 1.00 and 98 Elo per 100 dial points again; the largest error fe
 four labels are within 26. Label 2000 is still the weakest (its interval misses by 8): it sits at path 2678, on the
 steep climb out of the plateau, where small changes in the settings move the strength most. Measured steps 277 /
 143 / 287 for promised 300 / 200 / 200. The scale is still Stockfish's; the Lichess test is what settles the anchor.
+
+
+## More data on a free GPU, and counting how the site is used (2026-12-11)
+
+### Training on Google Colab
+
+The laptop model (41.7% top-1) was undertrained, not too small: it saw 50,000 games for 80% of one epoch and its
+validation loss was still falling. `notebooks/colab_train.ipynb` trains a bigger model (128 channels x 10 blocks)
+on 1,000,000 games, 20x the laptop sample, on a free Colab T4 with `configs/colab.yaml`:
+
+- The ~70M positions (~3 GB of shards) do not fit a free machine's memory, so training streams the shards
+  (`in_memory: false`).
+- Free sessions end after a few hours. The games, the built dataset (as one tar) and the run live on Google
+  Drive, so Run all in a new session copies the data back in minutes and resumes from the last checkpoint
+  (one every 1,000 steps, about 1M positions).
+- The dataset can be built on a CPU runtime, which saves GPU time: Run all builds it, then the train cell says to
+  switch to T4 and Run all again. The curves and evaluate cells skip with a note when there is nothing to show.
+- Colab's Stop button: each command runs in its own process group, so Stop reaches it only through the
+  notebook's `run()`, which sends exactly one Ctrl+C. `train.py` then finishes the step, checkpoints and exits;
+  a second Stop ends it at once (SIGTERM, then SIGKILL). Commands run under bash, because Colab's `/bin/sh` is
+  dash, which exits on Ctrl+C and hid `train.py`'s clean exit code. Tested on Linux (WSL) with one to three Stops.
+- The long build prints a progress line every 2 minutes (`TQDM_MININTERVAL=120`, redraws split on `\r`).
+
+The first run (`colab_128x10`) started on 2026-12-11. Expected: 2-3 hours to build the data, 2-4 hours to train,
+over about two sessions. When it finishes, it is compared with `laptop_64x6` on the same test games (the
+train/val/test split hashes game ids, so neither model trained on them), and the dial is re-checked before the
+bot or the site switch to it. In the browser the bigger model costs about 4x the laptop model per move.
+
+### Counting games and unique users
+
+GoatCounter counts a path once per visitor every 8 hours, so several games in a row at the same settings counted
+as one. Actions now send `no_session`, so every game counts. A browser's first visit sends `visitor/new` once (a
+flag kept in the browser; no identifier is sent), which counts unique users from 2026-12-11.
+`scripts/site_stats.py` adds up visits, unique users and games from GoatCounter's API (needs `GOATCOUNTER_TOKEN`).
+Not yet checked live: `no_session` is thinly documented (two games in a row should add 2), and the script's
+paging has not met the real API.
