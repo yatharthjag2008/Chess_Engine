@@ -20,7 +20,7 @@ the browser (the site counts only visits and which features are used, anonymousl
 while you play (a nudge, then the piece, then the move) come from Stockfish too. Styles and ghosts trained with
 the full app can be published to the site, which then offers a Style choice.
 
-[![The website: a 5-minute Giuoco Piano against the bot at strength 1500, with a hint (the pawn on c2, step 2 of 3), an arrow and a circle drawn on the board, and the honest strength dial explained under the slider](reports/web/website.png)](https://yatharthjag2008.github.io/Chess_Engine/)
+[![The website: a 5-minute Two Knights Defense against the bot at strength 1500, with a hint (the pawn on d2, step 2 of 3), an arrow and a circle drawn on the board, and the honest strength dial explained under the slider](reports/web/website.png)](https://yatharthjag2008.github.io/Chess_Engine/)
 
 More screenshots, desktop and phone: [play](reports/web/site/play-desktop.png) ([phone](reports/web/site/play-phone.png)),
 [Analyse](reports/web/site/analyse-desktop.png) ([phone](reports/web/site/analyse-phone.png)),
