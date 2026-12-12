@@ -1654,3 +1654,14 @@ So the Colab-size model on the site would be as fast as the small one was before
 rather than JavaScript's float64, so probabilities move by under 1e-5: an engine test compares the two paths (same
 likeliest move, differences under 1e-5, over 24 positions and ratings), and the PyTorch test vectors still pass for
 the trained model and a freshly exported one.
+
+### Half the download: float16 weights (2026-12-11)
+
+`scripts/build_site.py --export` now writes `model.bin` as float16 (`--float32` keeps the old format): the site's
+model goes from 2.53 to 1.26 MB, and a 128x10 model would be 7.2 MB instead of 14.3, which matters because most
+visitors arrive on phones. `engine.js` tells the two formats apart by the file's size and turns float16 back into
+float32 numbers when the model loads. On 50,000 test positions, rounding the laptop model to float16 kept the
+likeliest move in 99.94% of positions and top-1 against the human move at 41.83%, and moved the sampling
+distribution by 0.03% on average (0.18% at most). The test vectors come from a copy of the model holding exactly the
+rounded numbers (`half_precision_model`), so the browser still checks its arithmetic exactly; styles exported for a
+float16 site are checked against that same model.

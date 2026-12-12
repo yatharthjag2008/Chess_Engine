@@ -1,7 +1,7 @@
 // Tests of site/js/engine.js: encoding helpers, move indices, sampling, and the whole network against PyTorch.
 
 import { Chess } from "../vendor/chess.js";
-import { Model, bucketOf, contextFeatures, encode, loadModel, mirror, sampleMove, squareIndex } from "../js/engine.js";
+import { Model, bucketOf, contextFeatures, encode, fromHalves, loadModel, mirror, sampleMove, squareIndex } from "../js/engine.js";
 import { assert, equal, run, test } from "./harness.js";
 
 const model = await loadModel("../model/");
@@ -55,6 +55,16 @@ test("move indices: promotions and Black's moves", () => {
   const e5 = start.moves({ verbose: true }).find((m) => m.san === "e5");
   const e4 = new Chess().moves({ verbose: true }).find((m) => m.san === "e4");
   equal(model.indexOf(e5, "b"), model.indexOf(e4, "w"), "...e5 is Black's e4");
+});
+
+test("float16 weights decode exactly", () => {
+  const bits = [0x3c00, 0xc000, 0x7bff, 0x0001, 0x0000, 0x8000, 0x3555, 0x7c00, 0x0400];
+  const values = Array.from(fromHalves(Uint16Array.from(bits).buffer));
+  equal(values.slice(0, 5), [1, -2, 65504, 2 ** -24, 0], "one, minus two, the largest, the smallest, zero");
+  equal(Object.is(values[5], -0), true, "minus zero");
+  equal(values[6], 0.333251953125, "a third, rounded");
+  equal(values[7], Infinity);
+  equal(values[8], 2 ** -14, "the smallest normal number");
 });
 
 test("the browser computes what PyTorch computed", () => {

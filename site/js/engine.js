@@ -177,6 +177,25 @@ function softmax(values) {
 
 // --------------------------------------------------------------------------- the model
 
+let halfTable = null;     // every float16 bit pattern -> its value (exact in float32)
+
+/** Little-endian float16 numbers (an ArrayBuffer) as a Float32Array. */
+export function fromHalves(buffer) {
+  if (!halfTable) {
+    halfTable = new Float32Array(65536);
+    for (let h = 0; h < 65536; h++) {
+      const sign = h & 0x8000 ? -1 : 1, exponent = (h >> 10) & 0x1f, mantissa = h & 0x3ff;
+      halfTable[h] = exponent === 0 ? sign * mantissa * 2 ** -24                              // subnormal or zero
+        : exponent === 31 ? (mantissa ? NaN : sign * Infinity)
+          : sign * (1 + mantissa / 1024) * 2 ** (exponent - 15);
+    }
+  }
+  const halves = new Uint16Array(buffer);
+  const out = new Float32Array(halves.length);
+  for (let i = 0; i < halves.length; i++) out[i] = halfTable[halves[i]];
+  return out;
+}
+
 /** The 3 x 3 convolutions (nearly all the work): run by simd.js where the browser has WebAssembly SIMD. */
 function conv3Names(blocks) {
   const names = ["stem"];
@@ -188,8 +207,10 @@ export class Model {
   /** `simd: false` keeps every convolution in plain JavaScript (the tests compare the two). */
   constructor(manifest, buffer, { simd = true } = {}) {
     this.meta = manifest;
-    this.data = new Float32Array(buffer);
-    if (this.data.length !== manifest.floats) throw new Error("model.bin does not match model.json");
+    // model.bin holds float32 or float16 numbers (half the download); its size says which.
+    if (buffer.byteLength === manifest.floats * 4) this.data = new Float32Array(buffer);
+    else if (buffer.byteLength === manifest.floats * 2) this.data = fromHalves(buffer);
+    else throw new Error("model.bin does not match model.json");
     this.channels = manifest.channels;
     this.vocab = new Map(manifest.vocabulary.map((uci, i) => [uci, i]));
     this.simd = simd ? this._startSimd() : null;

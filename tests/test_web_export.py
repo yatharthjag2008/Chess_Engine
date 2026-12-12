@@ -56,6 +56,32 @@ def test_export_writes_weights_manifest_and_test_vectors(tmp_path) -> None:
     assert {"a7a8q", "a7a8n", "a7a8b", "a7a8r"} <= set(promo), "promotions are named with their piece"
 
 
+def test_half_precision_export(tmp_path) -> None:
+    """float16 weights: half the bytes, exactly the rounded tensors, and test vectors from the rounded model."""
+    from chess_engine.model.inference import MovePredictor
+    from chess_engine.web_export import half_precision_model, test_vectors
+
+    predictor = _trained_bn(small_predictor())
+    full = export_model(predictor.model, predictor.ratings, tmp_path / "f32")
+    manifest = export_model(predictor.model, predictor.ratings, tmp_path / "f16", half=True)
+    assert full["weights"] == "float32" and manifest["weights"] == "float16"
+    raw = (tmp_path / "f16" / "model.bin").read_bytes()
+    assert len(raw) * 2 == (tmp_path / "f32" / "model.bin").stat().st_size == manifest["floats"] * 4
+    data = np.frombuffer(raw, dtype="<f2").astype("<f4")
+    rounded = {name: array.astype("<f2").astype("<f4") for name, array in model_tensors(predictor.model).items()}
+    half = half_precision_model(predictor.model)
+    half_tensors = model_tensors(half)
+    for name, entry in manifest["tensors"].items():
+        start, size = entry["offset"], int(np.prod(entry["shape"]))
+        stored = data[start:start + size].reshape(entry["shape"])
+        assert np.array_equal(stored, rounded[name]), name                  # the file holds the rounded numbers
+        assert np.array_equal(half_tensors[name], rounded[name]), name      # and the reference model holds them too
+    assert manifest["tests"] == test_vectors(MovePredictor(half, predictor.ratings))
+    worst = max(abs(a["probs"][m] - b["probs"][m]) for a, b in zip(full["tests"], manifest["tests"]) for m in a["probs"])
+    assert 0 < worst < 0.01, "rounding moves the probabilities, but only a little"
+    assert predictor.model.stem[1].eps > 0, "the original model is not changed"
+
+
 def test_only_supported_models_export() -> None:
     from chess_engine.config import load_config
     from chess_engine.model.network import build_model

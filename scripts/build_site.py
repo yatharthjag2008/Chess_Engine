@@ -14,6 +14,7 @@ plus the board and styles shared with the local web app (web/js/board.js, web/cs
 from __future__ import annotations
 
 import argparse
+import json
 import shutil
 import sys
 from collections.abc import Callable
@@ -45,7 +46,7 @@ def assemble(out: Path, tests: bool = False) -> list[str]:
     return sorted(str(p.relative_to(out)).replace("\\", "/") for p in out.rglob("*") if p.is_file())
 
 
-def export(config: str | None, model_path: str | None, write: Callable[[str], None]) -> None:
+def export(config: str | None, model_path: str | None, write: Callable[[str], None], half: bool = True) -> None:
     from chess_engine.config import load_config
     from chess_engine.model.inference import load_model
     from chess_engine.web_export import export_model
@@ -53,9 +54,11 @@ def export(config: str | None, model_path: str | None, write: Callable[[str], No
     cfg = load_config(config)
     path = Path(model_path or cfg.bot.model)
     loaded = load_model(path)
-    manifest = export_model(loaded.model, loaded.ratings, SITE / "model", name=path.parent.name or path.stem)
+    manifest = export_model(loaded.model, loaded.ratings, SITE / "model", name=path.parent.name or path.stem,
+                            half=half)
     size = (SITE / "model" / "model.bin").stat().st_size
-    write(f"Exported {path.name} ({manifest['floats']:,} numbers, {size / 1e6:.1f} MB) to site/model/")
+    write(f"Exported {path.name} ({manifest['floats']:,} numbers as {manifest['weights']}, {size / 1e6:.1f} MB) "
+          "to site/model/")
 
 
 def export_styles(config: str | None, model_path: str | None, write: Callable[[str], None],
@@ -64,10 +67,16 @@ def export_styles(config: str | None, model_path: str | None, write: Callable[[s
     from chess_engine.config import load_config
     from chess_engine.model.inference import load_model
     from chess_engine.style.store import StyleLibrary, blend_weight
-    from chess_engine.web_export import export_style, write_style_index
+    from chess_engine.model.inference import MovePredictor
+    from chess_engine.web_export import export_style, half_precision_model, write_style_index
 
     cfg = load_config(config)
-    base = load_model(Path(model_path or cfg.bot.model)).predictor()
+    loaded = load_model(Path(model_path or cfg.bot.model))
+    base = loaded.predictor()
+    site_model = SITE / "model" / "model.json"
+    if site_model.is_file() and json.loads(site_model.read_text(encoding="utf-8")).get("weights") == "float16":
+        # The site runs the float16 model: a style's test vectors must come from that same model.
+        base = MovePredictor(half_precision_model(loaded.model), loaded.ratings)
     library = StyleLibrary(cfg.paths.data_dir / cfg.style.directory)
     out = out_dir or SITE / "styles"
     chosen = names or [info.name for info in library.list()]
@@ -88,11 +97,13 @@ def main(argv: list[str] | None = None, write: Callable[[str], None] = print) ->
     parser.add_argument("--styles", nargs="*", default=None, metavar="NAME",
                         help="export trained styles to site/styles/ first (all, or the ones named)")
     parser.add_argument("--model", default=None)
+    parser.add_argument("--float32", action="store_true",
+                        help="export the weights as float32 (default float16: half the download, same moves)")
     parser.add_argument("--config", default=None)
     args = parser.parse_args(argv)
     try:
         if args.export:
-            export(args.config, args.model, write)
+            export(args.config, args.model, write, half=not args.float32)
         if args.styles is not None:
             export_styles(args.config, args.model, write, args.styles or None)
         files = assemble(Path(args.out), tests=args.tests)

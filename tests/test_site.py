@@ -70,10 +70,11 @@ def test_the_committed_model_matches_its_test_vectors(tmp_path) -> None:
         dom = dump_dom(browser_or_skip(), f"{url}/tests/engine.html", tmp_path / "profile", budget_ms=20000)
     finally:
         server.shutdown()
-    check_results(dom, 8)
+    check_results(dom, 9)
 
 
-def test_a_fresh_export_matches_pytorch(tmp_path) -> None:
+@pytest.mark.parametrize("half", [False, True], ids=["float32", "float16"])
+def test_a_fresh_export_matches_pytorch(tmp_path, half: bool) -> None:
     """Export a small model with non-trivial batch-norm statistics and check the browser against PyTorch."""
     from bot_helpers import small_predictor
     from chess_engine.web_export import export_model
@@ -82,26 +83,30 @@ def test_a_fresh_export_matches_pytorch(tmp_path) -> None:
     out = tmp_path / "site"
     _build_site().assemble(out, tests=True)
     predictor = _trained_bn(small_predictor())
-    export_model(predictor.model, predictor.ratings, out / "model", name="small")
+    export_model(predictor.model, predictor.ratings, out / "model", name="small", half=half)
     assert json.loads((out / "model" / "model.json").read_text(encoding="utf-8"))["name"] == "small"
     server, url = _serve(out)
     try:
         dom = dump_dom(browser_or_skip(), f"{url}/tests/engine.html", tmp_path / "profile", budget_ms=20000)
     finally:
         server.shutdown()
-    check_results(dom, 8)
+    check_results(dom, 9)
 
 
-def test_an_exported_style_matches_pytorch(tmp_path) -> None:
+@pytest.mark.parametrize("half", [False, True], ids=["float32", "float16"])
+def test_an_exported_style_matches_pytorch(tmp_path, half: bool) -> None:
     """A style adapter exported for the site gives the PyTorch styled predictor's numbers in the browser."""
     from bot_helpers import small_predictor
-    from chess_engine.web_export import export_model, export_style, write_style_index
+    from chess_engine.model.inference import MovePredictor
+    from chess_engine.web_export import export_model, export_style, half_precision_model, write_style_index
     from test_style import _biased_adapter, _info
 
     out = tmp_path / "site"
     _build_site().assemble(out, tests=True)
     predictor = small_predictor()
-    export_model(predictor.model, predictor.ratings, out / "model", name="small")
+    export_model(predictor.model, predictor.ratings, out / "model", name="small", half=half)
+    if half:          # as build_site.py does: the style's test vectors come from the float16 model the site runs
+        predictor = MovePredictor(half_precision_model(predictor.model), predictor.ratings)
     data = export_style(predictor, _biased_adapter(predictor.model, "a2a3"), _info("ann", games=200), 1.0,
                         out / "styles")
     write_style_index(out / "styles", [data])
