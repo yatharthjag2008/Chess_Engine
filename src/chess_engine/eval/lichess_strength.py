@@ -141,7 +141,7 @@ def run_strength_test(client: LichessClient, make_bot: Callable[[int], Any], lab
             failures += 1
             continue
         failures = 0
-        log(f"dial {label}: {opponent.name} ({opponent.rating}) accepted")
+        log(f"dial {label}: {opponent.name} ({opponent.rating}) accepted; watch: https://lichess.org/{challenge}")
         try:
             record = play_game_record(client, challenge, username, lambda _rating: make_bot(label),
                                       GameSettings(rating=label), log)

@@ -1,0 +1,34 @@
+{
+  "setup": {
+    "model": "checkpoints/laptop_64x6/best_model.pt",
+    "clock": "3+2",
+    "rated": true,
+    "labels": [
+      1500
+    ],
+    "games per label": 1,
+    "opponents within": 150,
+    "dial": "site/data/dial.json"
+  },
+  "labels": [
+    {
+      "label": 1500,
+      "games": 1,
+      "score": 0.0,
+      "wins": 0,
+      "draws": 0,
+      "losses": 1,
+      "opponent_mean": 1483.0,
+      "opponents": 1,
+      "performance": 1292,
+      "low": 1292,
+      "high": 1292,
+      "off_by": -208
+    }
+  ],
+  "games": 1,
+  "uncounted": 0,
+  "endings": {
+    "mate": 1
+  }
+}
