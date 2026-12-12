@@ -77,9 +77,15 @@ def test_precision_on_cpu_is_fp32_unless_asked() -> None:
 def test_auto_precision_on_cuda(monkeypatch: pytest.MonkeyPatch) -> None:
     cuda = torch.device("cuda")
     monkeypatch.setattr(torch.cuda, "is_bf16_supported", lambda: True)
+    monkeypatch.setattr(torch.cuda, "get_device_capability", lambda device=None: (8, 6))     # e.g. an A10 / RTX 30xx
     assert resolve_precision("auto", cuda).dtype == torch.bfloat16
+    monkeypatch.setattr(torch.cuda, "get_device_capability", lambda device=None: (7, 5))     # Colab's T4
+    t4 = resolve_precision("auto", cuda)
+    assert t4.dtype == torch.float16 and t4.needs_grad_scaler, "a T4 only emulates bf16: use fp16 there"
     monkeypatch.setattr(torch.cuda, "is_bf16_supported", lambda: False)
+    monkeypatch.setattr(torch.cuda, "get_device_capability", lambda device=None: (8, 0))
     assert resolve_precision("auto", cuda).dtype == torch.float16
+    assert resolve_precision("bf16", cuda).dtype == torch.bfloat16, "asking for bf16 still gets it"
 
 
 def test_autocast_context() -> None:

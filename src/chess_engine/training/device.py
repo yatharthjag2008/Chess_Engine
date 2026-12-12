@@ -92,8 +92,17 @@ class Precision:
             yield
 
 
+def native_bf16(device: torch.device) -> bool:
+    """Does this GPU run bf16 in hardware? From Ampere (compute capability 8.0) on.
+
+    ``torch.cuda.is_bf16_supported()`` also says yes on older GPUs such as Colab's T4 (compute capability 7.5),
+    where bf16 is only emulated and runs far slower than fp16, which the T4's tensor cores do run.
+    """
+    return torch.cuda.get_device_capability(device)[0] >= 8 and torch.cuda.is_bf16_supported()
+
+
 def resolve_precision(setting: str, device: torch.device) -> Precision:
-    """``auto``: bf16 on GPUs that support it, else fp16 on CUDA; fp32 on CPU and MPS.
+    """``auto``: bf16 on GPUs that run it natively (Ampere and newer), else fp16 on CUDA; fp32 on CPU and MPS.
 
     CPU mixed precision is not used automatically: on the development laptop
     bf16 training is not supported by oneDNN and fp16 is slower than fp32.
@@ -104,7 +113,7 @@ def resolve_precision(setting: str, device: torch.device) -> Precision:
     if setting == "auto":
         if kind != "cuda":
             return Precision(kind)
-        return Precision(kind, torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16)
+        return Precision(kind, torch.bfloat16 if native_bf16(device) else torch.float16)
     dtype = {"bf16": torch.bfloat16, "fp16": torch.float16}.get(setting)
     if dtype is None:
         raise ValueError(f"unknown mixed_precision setting {setting!r}")
