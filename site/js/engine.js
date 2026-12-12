@@ -3,11 +3,15 @@
 // The network was trained in PyTorch; scripts/build_site.py exports its weights (model.bin) and everything else it
 // needs (model.json). This file encodes a position exactly like src/chess_engine/encoding/board.py, recomputes the
 // network (convolutions with batch norm folded in, FiLM conditioning on the ratings and clocks, the policy and
-// win/draw/loss heads) and turns the move scores into probabilities over the legal moves.
+// win/draw/loss heads) and turns the move scores into probabilities over the legal moves. The 3 x 3 convolutions,
+// nearly all the work, run in WebAssembly SIMD (simd.js) where the browser has it, about 8x faster than the plain
+// JavaScript ones kept below for older browsers.
 //
 //   const model = await loadModel("model/");
 //   const { moves, wdl } = model.predict(chess, 1400);     // chess: a chess.js game; moves: likeliest first
 //   const move = sampleMove(moves);                         // as often as players of that rating play it
+
+import { simdKernel } from "./simd.js";
 
 const PIECES = ["p", "n", "b", "r", "q", "k"];
 const NUM_PLANES = 20;
@@ -173,13 +177,62 @@ function softmax(values) {
 
 // --------------------------------------------------------------------------- the model
 
+/** The 3 x 3 convolutions (nearly all the work): run by simd.js where the browser has WebAssembly SIMD. */
+function conv3Names(blocks) {
+  const names = ["stem"];
+  for (let i = 0; i < blocks; i++) names.push(`block${i}.conv1`, `block${i}.conv2`);
+  return [...names, "policy.conv"];
+}
+
 export class Model {
-  constructor(manifest, buffer) {
+  /** `simd: false` keeps every convolution in plain JavaScript (the tests compare the two). */
+  constructor(manifest, buffer, { simd = true } = {}) {
     this.meta = manifest;
     this.data = new Float32Array(buffer);
     if (this.data.length !== manifest.floats) throw new Error("model.bin does not match model.json");
     this.channels = manifest.channels;
     this.vocab = new Map(manifest.vocabulary.map((uci, i) => [uci, i]));
+    this.simd = simd ? this._startSimd() : null;
+    this.backend = this.simd ? "simd" : "js";
+  }
+
+  /** Copy the 3 x 3 convolutions' weights into WebAssembly memory, with room for one convolution's work. */
+  _startSimd() {
+    if (this.channels % 2) return null;             // the kernel makes output channels in pairs
+    const names = conv3Names(this.meta.blocks);
+    const widest = Math.max(this.channels, NUM_PLANES);
+    let floats = 0;
+    const layout = new Map();
+    for (const name of names) {
+      const w = this.t(`${name}.w`), b = this.t(`${name}.b`);
+      layout.set(name, { w: floats, b: floats + w.length });
+      floats += w.length + b.length;
+    }
+    const xp = floats, col = xp + widest * 100, y = col + widest * 9 * 64, end = y + this.channels * 64;
+    const memory = new WebAssembly.Memory({ initial: Math.ceil((end * 4) / 65536) });
+    const kernel = simdKernel(memory);
+    if (!kernel) return null;
+    const heap = new Float32Array(memory.buffer);
+    for (const name of names) {
+      const at = layout.get(name);
+      heap.set(this.t(`${name}.w`), at.w);
+      heap.set(this.t(`${name}.b`), at.b);
+    }
+    return { kernel, heap, layout, xp, col, y };
+  }
+
+  /** The 3 x 3 convolution `name` of x (cin, 8, 8) into cout channels (a new array). */
+  conv3(name, x, cin, cout) {
+    if (!this.simd) return conv(x, cin, this.t(`${name}.w`), this.t(`${name}.b`), cout, 3);
+    const { kernel, heap, layout, xp, col, y } = this.simd;
+    for (let c = 0; c < cin; c++) {                 // into the padded input; its zero border is never written
+      const src = c * 64, dst = xp + c * 100 + 11;
+      for (let r = 0; r < 8; r++) heap.set(x.subarray(src + r * 8, src + r * 8 + 8), dst + r * 10);
+    }
+    const at = layout.get(name);
+    kernel.im2col(xp * 4, cin, col * 4);
+    kernel.gemm(col * 4, cin * 9, at.w * 4, at.b * 4, cout, y * 4);
+    return heap.slice(y, y + cout * 64);
   }
 
   t(name) {
@@ -203,21 +256,21 @@ export class Model {
     const cond = linear(silu(linear(parts, t("cond.fc1.w"), t("cond.fc1.b"), C)), t("cond.fc2.w"), t("cond.fc2.b"), C);
     if (style) for (let c = 0; c < C; c++) cond[c] += style.offset[c];
 
-    let x = relu(conv(planes, NUM_PLANES, t("stem.w"), t("stem.b"), C, 3));
+    let x = relu(this.conv3("stem", planes, NUM_PLANES, C));
     for (let i = 0; i < this.meta.blocks; i++) {
-      const h = relu(conv(x, C, t(`block${i}.conv1.w`), t(`block${i}.conv1.b`), C, 3));
+      const h = relu(this.conv3(`block${i}.conv1`, x, C, C));
       const mod = linear(cond, t(`block${i}.mod.w`), t(`block${i}.mod.b`), 2 * C);
       if (style) for (let j = 0; j < 2 * C; j++) mod[j] += style.blockShift[i * 2 * C + j];
       for (let c = 0; c < C; c++) {
         const gamma = 1 + mod[c], beta = mod[C + c];
         for (let s = 0; s < 64; s++) h[c * 64 + s] = h[c * 64 + s] * gamma + beta;
       }
-      const h2 = conv(h, C, t(`block${i}.conv2.w`), t(`block${i}.conv2.b`), C, 3);
+      const h2 = this.conv3(`block${i}.conv2`, h, C, C);
       for (let j = 0; j < h2.length; j++) h2[j] += x[j];
       x = relu(h2);
     }
 
-    const p = relu(conv(x, C, t("policy.conv.w"), t("policy.conv.b"), C, 3));
+    const p = relu(this.conv3("policy.conv", x, C, C));
     const types = conv(p, C, t("policy.moves.w"), t("policy.moves.b"), 73, 1);
     const logits = new Float32Array(this.meta.gather.length);
     this.meta.gather.forEach((g, i) => { logits[i] = types[g]; });

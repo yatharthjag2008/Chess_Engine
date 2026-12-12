@@ -1,7 +1,7 @@
 // Tests of site/js/engine.js: encoding helpers, move indices, sampling, and the whole network against PyTorch.
 
 import { Chess } from "../vendor/chess.js";
-import { bucketOf, contextFeatures, encode, loadModel, mirror, sampleMove, squareIndex } from "../js/engine.js";
+import { Model, bucketOf, contextFeatures, encode, loadModel, mirror, sampleMove, squareIndex } from "../js/engine.js";
 import { assert, equal, run, test } from "./harness.js";
 
 const model = await loadModel("../model/");
@@ -60,6 +60,27 @@ test("move indices: promotions and Black's moves", () => {
 test("the browser computes what PyTorch computed", () => {
   const result = model.selfTest(Chess);
   assert(result.ok, `largest difference ${result.worst}`);
+});
+
+test("WebAssembly SIMD runs the convolutions, with the plain JavaScript ones' numbers", () => {
+  equal(model.backend, "simd", "this browser has WebAssembly SIMD");
+  const js = new Model(model.meta, model.data.buffer, { simd: false });
+  equal(js.backend, "js");
+  const fens = [...model.meta.tests.map((t) => t.fen),
+    "r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4",
+    "8/P6k/8/8/8/8/6K1/8 w - - 0 60"];
+  let worst = 0;
+  for (const fen of fens) {
+    for (const rating of [800, 1500, 2300]) {
+      const options = { oppRating: 1500, clock: 40, oppClock: 90, base: 180, increment: 2 };
+      const a = model.predict(new Chess(fen), rating, options), b = js.predict(new Chess(fen), rating, options);
+      equal(a.moves[0].uci, b.moves[0].uci, `the likeliest move in ${fen} at ${rating}`);
+      const pb = new Map(b.moves.map((m) => [m.uci, m.prob]));
+      for (const m of a.moves) worst = Math.max(worst, Math.abs(m.prob - pb.get(m.uci)));
+      a.wdl.forEach((v, i) => { worst = Math.max(worst, Math.abs(v - b.wdl[i])); });
+    }
+  }
+  assert(worst < 1e-5, `largest difference ${worst}`);
 });
 
 test("sampling follows the probabilities", () => {

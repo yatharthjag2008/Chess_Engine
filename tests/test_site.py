@@ -70,7 +70,7 @@ def test_the_committed_model_matches_its_test_vectors(tmp_path) -> None:
         dom = dump_dom(browser_or_skip(), f"{url}/tests/engine.html", tmp_path / "profile", budget_ms=20000)
     finally:
         server.shutdown()
-    check_results(dom, 7)
+    check_results(dom, 8)
 
 
 def test_a_fresh_export_matches_pytorch(tmp_path) -> None:
@@ -89,7 +89,7 @@ def test_a_fresh_export_matches_pytorch(tmp_path) -> None:
         dom = dump_dom(browser_or_skip(), f"{url}/tests/engine.html", tmp_path / "profile", budget_ms=20000)
     finally:
         server.shutdown()
-    check_results(dom, 7)
+    check_results(dom, 8)
 
 
 def test_an_exported_style_matches_pytorch(tmp_path) -> None:
