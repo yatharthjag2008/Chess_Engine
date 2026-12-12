@@ -33,6 +33,18 @@ def test_every_script_and_option_it_runs_exists():
             assert f'"{option}"' in script, f"scripts/{name}.py has no {option} option"
 
 
+def test_stop_and_cpu_runtime_are_handled():
+    text = "\n".join(code_cells())
+    # Stop reaches a command only through run(): its own process group, under bash (sh dies on Ctrl+C and
+    # hides the command's exit code, so a clean stop of training would look like a failure).
+    assert "start_new_session=True" in text and 'executable="/bin/bash"' in text
+    assert "os.killpg(proc.pid" in text and "_render_traceback_" in text
+    # No GPU is not an error: the dataset can be built on a CPU runtime.
+    assert "raise RuntimeError(\"No GPU" not in text and "elif not GPU:" in text
+    # Progress bars stay on during the long build, printed every 2 minutes.
+    assert "--no-progress" not in text and 'TQDM_MININTERVAL="120"' in text
+
+
 def test_the_colab_config_streams_a_bigger_model_on_a_gpu():
     cfg = load_config(ROOT / "configs" / "colab.yaml")
     assert cfg.training.device == "cuda" and cfg.training.in_memory is False
