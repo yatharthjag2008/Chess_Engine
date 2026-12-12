@@ -78,3 +78,60 @@ def test_a_dial_needs_a_range() -> None:
     bots = [{"dial": x, "measured": 1000, "interval": [900, 1100]} for x in (900, 1500, 2300)]
     with pytest.raises(ValueError, match="span too little"):
         script.calibrated_dial(calibrate(bots, anchor=1500), script.build_path(_fitted()))
+
+
+def test_a_new_model_is_calibrated_from_scratch() -> None:
+    script = _script()
+    path = script.positions(fresh=True)
+    assert {row[0] for row in script.BELOW} | {row[0] for row in script.ABOVE} | {1500} <= set(path)
+    keys = {p.key for p in script.new_pairings(fresh=True)}
+    for x in path:
+        assert any(k.startswith(f"bot:{x} vs sf:") for k in keys), f"position {x} plays Stockfish"
+    for a, b in zip(path, path[1:]):
+        assert f"bot:{a} vs bot:{b}" in keys, "every neighbour pair is new"
+    assert "bot:900 vs bot:1200" in keys and "bot:900 vs sf:1320" in keys     # played before only for the laptop model
+
+
+def _games(pairings, strength) -> list[dict]:
+    """Made-up games: each pairing's 20 games split as an Elo model with these strengths expects."""
+    def elo(key: str) -> float:
+        kind, value = key.split(":")
+        return strength(int(value)) if kind == "bot" else float(value)
+
+    out = []
+    for p in pairings:
+        expected = 1 / (1 + 10 ** ((elo(p.b) - elo(p.a)) / 400))
+        wins = round(20 * expected)
+        for i in range(20):
+            white, black = (p.a, p.b) if i % 2 == 0 else (p.b, p.a)
+            a_wins = i < wins
+            result = ("1-0" if white == p.a else "0-1") if a_wins else ("0-1" if white == p.a else "1-0")
+            out.append({"pairing": p.key, "index": i, "white_key": white, "black_key": black, "white": white,
+                        "black": black, "result": result, "termination": "checkmate", "plies": 60,
+                        "adjudicated": False, "moves": []})
+    return out
+
+
+def test_a_fresh_calibration_writes_a_dial(tmp_path) -> None:
+    script = _script()
+    config = tmp_path / "config.yaml"
+    config.write_text("bot:\n  model: checkpoints/never_measured/best_model.pt\n", encoding="utf-8")
+    out = tmp_path / "calibration"
+    out.mkdir()
+    games = _games(script.new_pairings(fresh=True), lambda x: 600 + 0.6 * (x - 500))
+    (out / "games.jsonl").write_text("".join(json.dumps(g) + "\n" for g in games), encoding="utf-8")
+    fitted = ROOT / "reports" / "accuracy" / "laptop_64x6" / "fitted_dial.json"
+    dial_path = tmp_path / "dial.json"
+    assert script.main(["--config", str(config), "--fitted", str(fitted), "--out", str(out), "--dial", str(dial_path),
+                        "--analyze-only", "--bootstrap", "20"]) == 0
+    dial = json.loads(dial_path.read_text(encoding="utf-8"))
+    labels = [p["label"] for p in dial["points"]]
+    assert labels == sorted(labels) and dial["min"] >= 800 and dial["max"] <= 2400
+    assert "all played for this calibration" in (out / "calibration.md").read_text(encoding="utf-8")
+    assert not (ROOT / "reports" / "elo" / "never_measured_best_model_guarded").exists()
+
+
+def test_reused_games_named_but_missing_is_an_error(tmp_path) -> None:
+    script = _script()
+    assert script.main(["--reuse", str(tmp_path / "nothing"), "--out", str(tmp_path / "o"),
+                        "--dial", str(tmp_path / "d.json"), "--analyze-only"]) == 1

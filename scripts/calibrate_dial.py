@@ -18,9 +18,15 @@ So the rating imitated is no longer always the label: a strong label may imitate
 weak one 900 players with loose sampling. The anchor is an assumption: the measurements are differences on
 Stockfish's scale, not Lichess ratings.
 
+A model with no earlier games (no reports/elo/<model>_guarded, such as a newly trained one) is calibrated from
+scratch: every path position plays the Stockfish levels around where the laptop model's position measured (one level
+stronger too, for a stronger model) and its neighbours on the path. That is about 1,200 games; they are logged as
+they finish, so the run can be stopped and continued.
+
 Usage:
     python scripts/calibrate_dial.py                   # play the games (resumable), then write the dial and report
     python scripts/calibrate_dial.py --analyze-only    # only the dial and report, from the logged games
+    python scripts/calibrate_dial.py --config X --dial reports/switch/X/dial.json   # another model, its own dial file
 """
 
 from __future__ import annotations
@@ -71,6 +77,13 @@ NEW_STOCKFISH |= {1950: [1320, 1600, 1900], 2200: [1320, 1600, 1900], 2400: [132
 # Games pooled from the first check: its dial labels and the path positions they played at (the dial of 5eb96a8).
 CHECK = "dial_check"
 CHECK_PATH = {1000: 635, 1500: 1500, 2000: 2569, 2400: 2893}
+# A model with no earlier games: every position along the path, each against the Stockfish levels around the laptop
+# model's measurement there (reports/elo/laptop_64x6_best_model_calibration) and one stronger.
+FRESH_STOCKFISH = {500: [1320], 700: [1320],
+                   900: [1320, 1600], 1200: [1320, 1600], 1500: [1320, 1600],
+                   **{x: [1320, 1600, 1900] for x in (1800, 1950, 2100, 2200, 2300)},
+                   **{x: [1600, 1900, 2200] for x in (2400, 2500, 2600)},
+                   **{x: [1600, 1900, 2200, 2500] for x in (2700, 2800, 2900)}}
 
 
 def build_path(fitted: dict) -> GuardedDial:
@@ -87,7 +100,9 @@ def build_path(fitted: dict) -> GuardedDial:
                         "max": points[-1]["label"], "points": points})
 
 
-def positions() -> list[int]:
+def positions(fresh: bool = False) -> list[int]:
+    if fresh:
+        return sorted(FRESH_STOCKFISH)
     return sorted({row[0] for row in BELOW} | set(MEASURED) | {row[0] for row in ABOVE} | set(NEW_STOCKFISH))
 
 
@@ -106,11 +121,14 @@ def on_path(records: list[dict], label_to_path: dict[int, int]) -> list[dict]:
     return out
 
 
-def new_pairings() -> list[Pairing]:
-    """The games still to play: the new path bots against Stockfish, and every neighbour pair not yet played."""
-    out = [Pairing(bot_key(x), stockfish_key(e)) for x, levels in NEW_STOCKFISH.items() for e in levels]
-    path = positions()
-    out += [Pairing(bot_key(a), bot_key(b)) for a, b in zip(path, path[1:]) if not (a in MEASURED and b in MEASURED)]
+def new_pairings(fresh: bool = False) -> list[Pairing]:
+    """The games still to play: the new path bots against Stockfish, and every neighbour pair not yet played (with
+    ``fresh``, every position and every neighbour pair: nothing was played before)."""
+    levels_by_position = FRESH_STOCKFISH if fresh else NEW_STOCKFISH
+    out = [Pairing(bot_key(x), stockfish_key(e)) for x, levels in levels_by_position.items() for e in levels]
+    path = positions(fresh)
+    out += [Pairing(bot_key(a), bot_key(b)) for a, b in zip(path, path[1:])
+            if fresh or not (a in MEASURED and b in MEASURED)]
     return out
 
 
@@ -139,9 +157,11 @@ def calibrated_dial(calibration: DialCalibration, path: GuardedDial, step: int =
 
 
 def render_calibration(calibration: DialCalibration, path: GuardedDial, dial: dict, setup: dict) -> str:
+    games = (f"{setup['games']} games: {setup['new_games']} new, the rest from `{setup['reused']}`" if setup["reused"]
+             else f"{setup['games']} games, all played for this calibration")
     out = ["# The dial calibrated to game strength", "",
-           f"The bot along a strength path, measured in games on Stockfish's Elo scale ({setup['games']} games: "
-           f"{setup['new_games']} new, the rest from `{setup['reused']}`). The fitted {ANCHOR} setting keeps the label "
+           f"The bot along a strength path, measured in games on Stockfish's Elo scale ({games}). "
+           f"The fitted {ANCHOR} setting keeps the label "
            f"{ANCHOR}; every other label is {ANCHOR} plus the measured Elo difference, after making the "
            "measurements non-decreasing. See `report.md` for every pairing.", "",
            "## The path", "",
@@ -190,6 +210,10 @@ def main(argv: list[str] | None = None) -> int:
     name = model_name(cfg.bot.model)
     fitted_path = Path(args.fitted) if args.fitted else ROOT / "reports" / "accuracy" / cfg.bot.model.parent.name / "fitted_dial.json"
     reuse = Path(args.reuse) if args.reuse else cfg.paths.reports_dir / "elo" / f"{name}_guarded"
+    if args.reuse and not (reuse / "games.jsonl").is_file():
+        print(f"error: no games in {reuse}", file=sys.stderr)
+        return 1
+    fresh = not (reuse / "games.jsonl").is_file()       # a model never measured before: every game is new
     out = Path(args.out) if args.out else cfg.paths.reports_dir / "elo" / f"{name}_calibration"
     out.mkdir(parents=True, exist_ok=True)
     path = build_path(json.loads(fitted_path.read_text(encoding="utf-8")))
@@ -207,13 +231,15 @@ def main(argv: list[str] | None = None) -> int:
         judge = GuardJudge(StockfishAnalyzer(command, depth=path.depth, multipv=1, threads=cfg.stockfish.threads,
                                              hash_mb=cfg.stockfish.hash_mb))
         players = {}
-        for x in positions():
+        for x in positions(fresh):
             s = path.settings_for(x)
             players[bot_key(x)] = BotAgent(BotPlayer(predictor, s.input, s.sampling, seed=7000 + x,
                                                      guard=s.guard, judge=judge), name=f"bot path {x}")
         for elo in sorted({lvl for levels in NEW_STOCKFISH.values() for lvl in levels}):
             players[stockfish_key(elo)] = StockfishPlayer(command, elo, e.stockfish_move_seconds)
-        pairings = new_pairings()
+        pairings = new_pairings(fresh)
+        if fresh:
+            print(f"{name} has no earlier games ({reuse}): calibrating from scratch", flush=True)
         print(f"{len(pairings) * games} games planned, {len(GameLog(log_path).done())} already played; "
               f"logging to {log_path}", flush=True)
 
@@ -234,12 +260,13 @@ def main(argv: list[str] | None = None) -> int:
             adjudicator.close()
             judge.close()
 
-    reused = GameLog(reuse / "games.jsonl").records()
     check = reuse.parent / reuse.name.replace("_guarded", f"_{CHECK}")
-    reused += on_path(GameLog(check / "games.jsonl").records(), CHECK_PATH)
+    reused = [] if fresh else GameLog(reuse / "games.jsonl").records()
+    if not fresh:
+        reused += on_path(GameLog(check / "games.jsonl").records(), CHECK_PATH)
     new = GameLog(log_path).records()
-    if not reused or not new:
-        print(f"error: need the reused games ({reuse}) and new ones ({log_path})", file=sys.stderr)
+    if not new:
+        print(f"error: no games played yet ({log_path})", file=sys.stderr)
         return 1
     analysis = analyze(reused + new, bootstrap=args.bootstrap, seed=e.seed)
     calibration = calibrate(analysis["bots"], anchor=ANCHOR)
@@ -249,9 +276,9 @@ def main(argv: list[str] | None = None) -> int:
              "adjudicate_cp": e.adjudicate_cp, "adjudicate_plies": e.adjudicate_plies, "max_plies": e.max_plies,
              "bootstrap": args.bootstrap, "self_play": "path neighbours", "stockfish_version": "19",
              "seconds": None if args.analyze_only else time.perf_counter() - start,
-             "path": [{"position": x, **path_settings(path, x)} for x in positions()],
+             "path": [{"position": x, **path_settings(path, x)} for x in positions(fresh)],
              "games": len(reused) + len(new), "new_games": len(new),
-             "reused": f"{shown_path(reuse)} and {shown_path(check)}"}
+             "reused": None if fresh else f"{shown_path(reuse)} and {shown_path(check)}"}
     plot_dial(analysis, out / CHARTS["dial"])
     plot_scores(analysis, out / CHARTS["scores"])
     (out / "results.json").write_text(json.dumps(json_safe({"setup": setup, **analysis,
@@ -259,6 +286,7 @@ def main(argv: list[str] | None = None) -> int:
                                       encoding="utf-8")
     (out / "report.md").write_text(render_report(analysis, setup), encoding="utf-8")
     (out / "calibration.md").write_text(render_calibration(calibration, path, dial, setup), encoding="utf-8")
+    Path(args.dial).parent.mkdir(parents=True, exist_ok=True)
     Path(args.dial).write_text(json.dumps(dial, indent=1) + "\n", encoding="utf-8")
     for p in calibration.points:
         print(f"path {p.input:>5}: measured {p.measured:6.0f} ({p.low:.0f} to {p.high:.0f}) -> label {p.label:.0f}")

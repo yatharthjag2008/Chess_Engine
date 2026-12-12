@@ -28,11 +28,10 @@ from chess_engine.eval.rating_estimation import (  # noqa: E402
     bucket_centers, estimate_from_bucket_ll, fitted_temper, grid_log_likelihood, opponent_log_prior, posterior,
     rating_grid, setup_from_config, summarize,
 )
+from chess_engine.eval.evaluate import model_name  # noqa: E402
 from chess_engine.eval.rating_eval import EvalData  # noqa: E402
 
 TARGET = ROOT / "site" / "data" / "rating.json"
-RESULTS = ROOT / "reports" / "rating" / "laptop_64x6_best_model" / "results.json"   # the model the site runs
-HELD_OUT = RESULTS.parent                    # val_ll.npz / test_ll.npz: every held-out move scored at every bucket
 SIGMAS = (40, 50, 60, 70, 80, 100, 120, 150)
 TEMPERS = (1.0, 1.5, 2.0, 3.0, 5.0)
 
@@ -52,7 +51,13 @@ def score_opponent_prior(data: EvalData, grid: np.ndarray, centers: np.ndarray, 
             "coverage": float(np.mean((data.rating >= low) & (data.rating <= high))), "players": int(len(estimate))}
 
 
-def fit_opponent_prior(cfg, ratings, held_out: Path = HELD_OUT) -> dict | None:
+def held_out_dir(config) -> Path:
+    """scripts/evaluate_rating_estimation.py's folder for the model the site runs (bot.model): its results.json holds
+    the fitted temper, its val_ll.npz / test_ll.npz every held-out move scored at every bucket."""
+    return config.paths.reports_dir / "rating" / model_name(config.bot.model)
+
+
+def fit_opponent_prior(cfg, ratings, held_out: Path) -> dict | None:
     """Sigma and temper of the opponent prior: on the validation games, the smallest error among the settings
     whose 80% range holds the true rating 78-82% of the time; then scored once on the test games."""
     if not ((held_out / "val_ll.npz").is_file() and (held_out / "test_ll.npz").is_file()):
@@ -70,7 +75,7 @@ def fit_opponent_prior(cfg, ratings, held_out: Path = HELD_OUT) -> dict | None:
 FIT_INTERVAL = 0.95          # the opponent's rating "fits" when it is inside the moves-alone 95% range
 
 
-def fit_check(cfg, ratings, log_prior: np.ndarray, temper: float, held_out: Path = HELD_OUT,
+def fit_check(cfg, ratings, log_prior: np.ndarray, temper: float, held_out: Path,
               wrong_share: float = 0.1, seed: int = 3) -> dict | None:
     """How the website's warning behaves on the test games: how often the opponent's rating falls outside the
     moves-alone 95% range for real (rating-paired) games, and how often it does when a share of the games gets a
@@ -117,8 +122,10 @@ def test_vector(cfg, ratings, log_prior: np.ndarray, temper: float) -> dict:
 
 def build(config_path: str | None = None) -> dict:
     config = load_config(config_path)
-    cfg, log_prior, temper = setup_from_config(config.rating_estimation, dataset_output_dir(config), RESULTS)
-    temper = temper or fitted_temper(RESULTS) or 1.0
+    held_out = held_out_dir(config)
+    results = held_out / "results.json"
+    cfg, log_prior, temper = setup_from_config(config.rating_estimation, dataset_output_dir(config), results)
+    temper = temper or fitted_temper(results) or 1.0
     log_prior = np.round(log_prior, 5)       # what the browser will use, so the test vector matches it exactly
     grid = rating_grid(cfg)
     return {
@@ -131,16 +138,16 @@ def build(config_path: str | None = None) -> dict:
         "centers": bucket_centers(config.ratings.bucket_edges).tolist(),
         "points": len(grid),
         "test": test_vector(cfg, config.ratings, log_prior, round(float(temper), 6)),
-        **opponent_part(cfg, config.ratings, log_prior, round(float(temper), 6)),
+        **opponent_part(cfg, config.ratings, log_prior, round(float(temper), 6), held_out),
     }
 
 
-def opponent_part(cfg, ratings, log_prior: np.ndarray, temper: float) -> dict:
-    opponent = fit_opponent_prior(cfg, ratings)
+def opponent_part(cfg, ratings, log_prior: np.ndarray, temper: float, held_out: Path) -> dict:
+    opponent = fit_opponent_prior(cfg, ratings, held_out)
     if opponent is None:
         return {}
     opponent["test_vector"] = opponent_test_vector(cfg, ratings, opponent)
-    check = fit_check(cfg, ratings, log_prior, temper)
+    check = fit_check(cfg, ratings, log_prior, temper, held_out)
     if check is not None:
         opponent["fit_check"] = check
     return {"opponent": opponent}
