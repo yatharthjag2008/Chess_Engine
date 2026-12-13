@@ -9,10 +9,10 @@ Prints top-1 per rating bucket for every model and each model's difference to th
 reports/compare/<model>_vs_<model>/report.md and results.json (and the predictions it computed).
 
 Usage:
-    python scripts/compare_models.py laptop_64x6 colab_128x10            # run names (their best_model.pt) or files
+    python scripts/compare_models.py laptop_64x6 colab_128x10_500k            # run names (their best_model.pt) or files
     python scripts/compare_models.py checkpoints/laptop_64x6/best_model.pt checkpoints/laptop_64x6/final_model.pt
-    python scripts/compare_models.py laptop_64x6 colab_128x10 --max-positions 50000 --rating-sense-positions 5000
-    python scripts/compare_models.py laptop_64x6 colab_128x10 --device cuda
+    python scripts/compare_models.py laptop_64x6 colab_128x10_500k --max-positions 50000 --rating-sense-positions 5000
+    python scripts/compare_models.py laptop_64x6 colab_128x10_500k --device cuda
 
 The first model is the reference. For a model trained elsewhere (Colab), copy its run's best_model.pt and
 config.yaml into checkpoints/<run>/.

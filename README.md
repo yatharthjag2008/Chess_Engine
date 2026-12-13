@@ -250,12 +250,12 @@ are not under-learned. Batches are decoded on a background thread.
 python scripts/train.py --config configs/laptop.yaml --run-name laptop_64x6   # the ~2 h CPU reference run
 python scripts/train.py --max-minutes 60 --threads 4                         # any run, stopped after an hour
 python scripts/train.py --config configs/full.yaml --run-name full_v1        # a big GPU (the whole month)
-python scripts/train.py --config configs/colab.yaml --run-name colab_128x10  # a free Colab GPU (1M games)
+python scripts/train.py --config configs/colab.yaml --run-name colab_128x10_500k  # a free Colab GPU (500k games)
 python scripts/train.py --resume laptop_64x6                                 # continue exactly where it stopped
 python scripts/plot_training.py laptop_64x6                                 # curves -> reports/training/
 ```
 
-**On a free Colab GPU:** [notebooks/colab_train.ipynb](notebooks/colab_train.ipynb) ([open in Colab](https://colab.research.google.com/github/yatharthjag2008/Chess_Engine/blob/main/notebooks/colab_train.ipynb)) builds a 1,000,000-game dataset and trains the 128x10 model with `configs/colab.yaml`, keeping the dataset and the run on Google Drive so each new session continues where the last one stopped. The dataset can be built on a CPU runtime to save GPU time, and pressing Stop once stops training with a checkpoint.
+**On a free Colab GPU:** [notebooks/colab_train.ipynb](notebooks/colab_train.ipynb) ([open in Colab](https://colab.research.google.com/github/yatharthjag2008/Chess_Engine/blob/main/notebooks/colab_train.ipynb)) builds a 500,000-game dataset (about 1.7 GB on Google Drive) and trains the 128x10 model for two passes with `configs/colab.yaml`, keeping the dataset and the run on Google Drive so each new session continues where the last one stopped. The dataset can be built on a CPU runtime to save GPU time, and pressing Stop once stops training with a checkpoint.
 
 Each run gets a directory `checkpoints/<run>/` with the config it was started with, a `metrics.jsonl` log
 (train and validation lines, readable while the run is going), step checkpoints for resuming,
@@ -275,8 +275,8 @@ How often does the model predict the move a human actually played, at each ratin
 ```bash
 python scripts/evaluate.py laptop_64x6                  # the run's best model on the test split (~9 min on a laptop)
 python scripts/evaluate.py laptop_64x6 --no-stockfish --max-positions 20000   # quick look
-python scripts/compare_models.py laptop_64x6 colab_128x10   # same test positions: verdict, per rating, rating sense
-python scripts/switch_model.py checkpoints/colab_128x10/best_model.pt   # if better: dial, rating estimate, site files (hours, resumable)
+python scripts/compare_models.py laptop_64x6 colab_128x10_500k   # same test positions: verdict, per rating, rating sense
+python scripts/switch_model.py checkpoints/colab_128x10_500k/best_model.pt   # if better: dial, rating estimate, site files (hours, resumable)
 ```
 
 The evaluation writes `reports/eval/<run>_<model>/`: a Markdown `report.md`, `results.json` and four charts.

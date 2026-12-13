@@ -49,5 +49,5 @@ def test_the_colab_config_streams_a_bigger_model_on_a_gpu():
     cfg = load_config(ROOT / "configs" / "colab.yaml")
     assert cfg.training.device == "cuda" and cfg.training.in_memory is False
     assert (cfg.model.channels, cfg.model.residual_blocks) == (128, 10)
-    assert cfg.data.sample.enabled and cfg.data.sample.max_games == 1_000_000
+    assert cfg.data.sample.enabled and cfg.data.sample.max_games == 500_000
     assert "configs/colab.yaml" in "\n".join(code_cells())

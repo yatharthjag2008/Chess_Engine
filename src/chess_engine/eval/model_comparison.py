@@ -1,6 +1,6 @@
 """Compare trained models on the same held-out positions: which predicts human moves better, and by how much.
 
-    output = compare_models(cfg, ["checkpoints/laptop_64x6/best_model.pt", "checkpoints/colab_128x10/best_model.pt"])
+    output = compare_models(cfg, ["checkpoints/laptop_64x6/best_model.pt", "checkpoints/colab_128x10_500k/best_model.pt"])
     output.report_path    # reports/compare/laptop_64x6_best_model_vs_colab_128x10_best_model/report.md
 
 The first model is the reference. Every model scores the same positions of one dataset split, so each difference

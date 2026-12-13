@@ -1,15 +1,16 @@
-# A bigger model on 20x more games, on a free Google Colab GPU: notebooks/colab_train.ipynb runs it.
+# A bigger model on 10x more games, on a free Google Colab GPU: notebooks/colab_train.ipynb runs it.
 # Only settings that differ from default.yaml are listed here.
-# Usage (the notebook does this): python scripts/train.py --config configs/colab.yaml --run-name colab_128x10
+# Usage (the notebook does this): python scripts/train.py --config configs/colab.yaml --run-name colab_128x10_500k
 #
-# Sizes for 1,000,000 games (the laptop model saw 50,000): ~70M positions, ~3 GB of compressed shards on disk.
-# That is ~13 GB in memory, more than a free Colab machine has, so training streams the shards one at a time.
+# Sizes for 500,000 games (the laptop model saw 50,000): ~35M positions, ~1.7 GB of compressed shards on disk
+# (1,000,000 games: ~70M positions, ~3.3 GB, more than a nearly full free Google Drive holds). In memory that is
+# more than a free Colab machine has, so training streams the shards one at a time.
 # Free Colab sessions end after a few hours: the notebook keeps checkpoints on Google Drive and resumes.
 
 data:
   sample:
     enabled: true
-    max_games: 1000000             # the first million accepted blitz games of the month (~2.3M read)
+    max_games: 500000              # the first 500,000 accepted blitz games of the month (~1.15M read)
   dataset:
     workers: 2                     # a free Colab machine has 2 CPU cores
 
@@ -20,8 +21,7 @@ model:
 training:
   device: cuda
   batch_size: 1024
-  epochs: 1                        # one pass over ~67M positions is already ~26x what the laptop model saw;
-                                   # more passes help less than more games, and cost more free-GPU sessions
+  epochs: 2                        # two passes over ~32M training positions: ~25x what the laptop model saw
   learning_rate: 0.002
   warmup_steps: 2000
   in_memory: false                 # stream shards: the whole split does not fit in a free Colab machine's memory

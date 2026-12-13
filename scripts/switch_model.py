@@ -1,10 +1,10 @@
 """Put a newly trained model on the website: every measurement its dial and rating estimate need, then the site files.
 
 Usage:
-    python scripts/switch_model.py checkpoints/colab_128x10/best_model.pt          # run, or continue, every step
-    python scripts/switch_model.py checkpoints/colab_128x10/best_model.pt --plan   # only show the steps and what is done
+    python scripts/switch_model.py checkpoints/colab_128x10_500k/best_model.pt          # run, or continue, every step
+    python scripts/switch_model.py checkpoints/colab_128x10_500k/best_model.pt --plan   # only show the steps and what is done
 
-First check the new model is better: python scripts/compare_models.py laptop_64x6 colab_128x10
+First check the new model is better: python scripts/compare_models.py laptop_64x6 colab_128x10_500k
 
 The steps (laptop times for a 128x10 model; each is skipped once its result exists, so stop with Ctrl+C whenever and
 run the same command again to carry on):
@@ -201,7 +201,7 @@ def show_plan(p: Paths, write: Callable[[str], None]) -> None:
 def main(argv: list[str] | None = None, write: Callable[[str], None] = print) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0],
                                      epilog="See the top of scripts/switch_model.py for the steps.")
-    parser.add_argument("model", help="the new model file, e.g. checkpoints/colab_128x10/best_model.pt")
+    parser.add_argument("model", help="the new model file, e.g. checkpoints/colab_128x10_500k/best_model.pt")
     parser.add_argument("--plan", action="store_true", help="only show the steps and which are done")
     parser.add_argument("--no-tests", action="store_true", help="skip the site's tests at the end")
     args = parser.parse_args(argv)
