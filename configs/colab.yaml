@@ -28,5 +28,8 @@ training:
   prefetch_batches: 8
   eval_every_steps: 5000
   val_max_positions: 100000
-  checkpoint_every_steps: 1000     # ~1M positions: little is lost when Colab ends a session
+  # ~5M positions, about 10 minutes on a T4. Not more often: each checkpoint is ~45 MB, and Google Drive keeps the
+  # ones training replaces in its Trash, which counts against the free 15 GB (at 1,000 steps a run left ~2.6 GB
+  # there, filled a nearly full Drive, and its checkpoints were silently dropped).
+  checkpoint_every_steps: 5000
   keep_checkpoints: 2

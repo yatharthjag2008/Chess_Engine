@@ -51,3 +51,13 @@ def test_the_colab_config_streams_a_bigger_model_on_a_gpu():
     assert (cfg.model.channels, cfg.model.residual_blocks) == (128, 10)
     assert cfg.data.sample.enabled and cfg.data.sample.max_games == 500_000
     assert "configs/colab.yaml" in "\n".join(code_cells())
+
+
+def test_checkpoints_fit_on_a_nearly_full_drive():
+    # Checkpoints replaced on Google Drive go to its Trash and still count: few of them, and the notebook checks the
+    # free space before training, warns while training, and says so when it has to start a run again.
+    cfg = load_config(ROOT / "configs" / "colab.yaml")
+    assert cfg.training.checkpoint_every_steps >= 5000 and cfg.training.keep_checkpoints <= 2
+    text = "\n".join(code_cells())
+    assert "shutil.disk_usage(DRIVE_DIR)" in text and "watch=watch_drive" in text
+    assert "training starts again from step 0" in text
