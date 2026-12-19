@@ -52,7 +52,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from chess_engine.bot.guard import GuardedDial, GuardJudge, GuardSettings  # noqa: E402
+from chess_engine.bot.guard import GuardedDial, GuardJudge  # noqa: E402
 from chess_engine.bot.player import BotPlayer  # noqa: E402
 from chess_engine.config import load_config  # noqa: E402
 from chess_engine.eval.dial import DialCalibration, calibrate, fit_line  # noqa: E402
