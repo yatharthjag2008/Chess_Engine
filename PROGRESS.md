@@ -1771,7 +1771,7 @@ What this does and does not settle:
   `python scripts/lichess_strength.py --labels 900 1200 1500 1800 --out reports/lichess/colab_128x10_500k_best_model_strength_2`,
   then `python scripts/calibrate_dial.py --analyze-only` fits both runs.
 - The strength test now keeps the dial it played (`dial.json` in its folder) and refuses a folder whose games were
-  played with another dial. When Lichess limits challenges it tries again every 10 minutes for up to 16 hours,
+  played with another dial. When Lichess limits challenges it tries again every 10 minutes for up to 26 hours,
   instead of stopping after 40 minutes.
 
 ### How the bot played in those games: bots and people at one rating are not alike

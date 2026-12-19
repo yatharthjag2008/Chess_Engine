@@ -119,12 +119,13 @@ def run_strength_test(client: LichessClient, make_bot: Callable[[int], Any], lab
                       window: int = 150, min_games: int = 500, wait: float = 60.0, pause: float = 10.0,
                       max_failures: int = 40, log: Callable[[str], None] = print,
                       sleep: Callable[[float], None] = time.sleep, rng: random.Random | None = None,
-                      limited_wait: float = 600.0, max_limited: float = 16 * 3600.0,
+                      limited_wait: float = 600.0, max_limited: float = 26 * 3600.0,
                       now: Callable[[], datetime] = lambda: datetime.now(timezone.utc)) -> int:
     """Challenge bots and play until every label has ``games`` counted games (or too many challenges in a row
     fail); returns the number of games played in this run. Games already in ``out`` count.
 
-    When Lichess limits challenges (HTTP 429: after about 200 challenges in a day, accepted or not), it waits
+    When Lichess limits challenges (HTTP 429: after about 200 challenges in a day, accepted or not; the day is a fixed
+    24 hours from the first challenge, so the default wait outlasts it), it waits
     ``limited_wait`` seconds between tries, which do not count as failures, and stops after ``max_limited`` seconds
     of waiting in a row. Every challenge counts towards that limit, so a bot that has played its 100 bot games today
     is not asked again until the time Lichess gives (kept in busy.json next to the games, for a restarted run)."""

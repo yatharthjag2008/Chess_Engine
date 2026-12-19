@@ -115,7 +115,7 @@ and run the same command later to continue (finished games are kept; a game inte
 What to expect, from the first run (2026-12-19):
 
 - **Lichess allows about 200 challenges a day**, declined ones and refused ones included; then it answers HTTP 429
-  and the script tries again every 10 minutes (up to 16 hours). The first run got 54 games out of it.
+  and the script tries again every 10 minutes (up to 26 hours: the limit lifts 24 hours after the first challenge of the day). The first run got 54 games out of it.
 - Many bots have played their 100 games against bots for the day. Lichess says when each may play again; the
   script remembers that (`busy.json`) and does not ask them before then.
 - The folder keeps a copy of the dial it played (`dial.json`). A run with another dial needs a new folder:
