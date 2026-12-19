@@ -1814,5 +1814,6 @@ the Colab model:
 
 So the opponent's rating was hiding only a little. The model does play differently by rating (a different favourite
 move in a third of positions), but people of every rating play the same move most of the time, so knowing the
-rating predicts few more of their moves. This is the limit of a move-prediction model on this data, not a bug in how
-the rating is fed in (every residual block is modulated by both ratings and the clocks).
+rating predicts few more of their moves. That points more to the data than to how the rating is fed in (every
+residual block is already modulated by both ratings and the clocks), though a model built around skill, as Maia-2
+is, might still find more.
