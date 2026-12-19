@@ -1832,5 +1832,5 @@ Two sources, both waiting for games:
   separately. `--only-accepted` lets it run beside `lichess_strength.py` on the same account.
 
 Lichess hides bot accounts' game histories from the API (404), so how the bots we played do against people could not
-be looked up, and the monthly database (which does have bot games, about 1 in 2,400 blitz games against a person)
+be looked up, and the monthly database (which does have bot games: rated blitz games between a person and a bot are about 1 in 2,400 of all games)
 streamed too slowly here (0.3 MB/s) to collect enough.
