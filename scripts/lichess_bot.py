@@ -21,6 +21,7 @@ import argparse
 import os
 import sys
 from collections.abc import Callable
+from pathlib import Path
 
 from chess_engine.bot.guard import guard_from_config
 from chess_engine.bot.player import BotError, check_rating, make_bot, sampling_from_config
@@ -50,6 +51,8 @@ def main(argv: list[str] | None = None, write: Callable[[str], None] = print, se
     parser.add_argument("--no-guard", action="store_true",
                         help="play without the blunder guard (bot.guard in the config; needs Stockfish)")
     parser.add_argument("--max-games", type=int, default=None, help="stop after this many games")
+    parser.add_argument("--record", default=None,
+                        help="append each finished game to this JSON-lines file (opponent, ratings, result)")
     parser.add_argument("--only-accepted", action="store_true",
                         help="play only games from challenges this run accepts (another program, such as "
                              "scripts/lichess_strength.py, plays the account's other games)")
@@ -92,7 +95,7 @@ def main(argv: list[str] | None = None, write: Callable[[str], None] = print, se
             played = run_bot(client, lambda rating: make_bot(predictor, rating, sampling, guard,
                                                              explicit_sampling=args.temperature is not None),
                              policy, settings, username=account["id"], max_games=args.max_games, log=write,
-                             only_accepted=args.only_accepted)
+                             only_accepted=args.only_accepted, record=Path(args.record) if args.record else None)
         finally:
             if guard is not None:
                 guard.close()

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+
 import pytest
 
 from chess_engine.lichess_bot import USER_AGENT, ChallengePolicy, LichessClient, LichessError, challenge_decision
@@ -207,9 +209,12 @@ def test_run_bot_answers_challenges_and_plays() -> None:
     assert not any("g2" in path for path, _ in fake.posts)
 
 
-def test_run_bot_can_leave_other_programs_games_alone() -> None:
-    """With only_accepted, a game the account started elsewhere (the strength test's challenge) is not played."""
+def test_run_bot_can_leave_other_programs_games_alone(tmp_path) -> None:
+    """With only_accepted, a game the account started elsewhere (the strength test's challenge) is not played; with
+    record, each game it played is written down."""
     from chess_engine.lichess_bot import run_bot
+
+    record = tmp_path / "games.jsonl"
 
     events = [
         {"type": "gameStart", "game": {"gameId": "theirs"}},
@@ -219,8 +224,10 @@ def test_run_bot_can_leave_other_programs_games_alone() -> None:
     fake = FakeLichess({"/api/stream/event": FakeResponse(lines=events),
                         "/api/bot/game/stream/c1": FakeResponse(lines=_game(True, ["a2a3"], "resign"))})
     played = run_bot(LichessClient(TOKEN, session=fake), ScriptedBot, username="humanbot", log=lambda _: None,
-                     only_accepted=True)
+                     only_accepted=True, record=record)
     assert played == 1
+    rows = [json.loads(line) for line in record.read_text().splitlines()]
+    assert len(rows) == 1 and rows[0]["game_id"] == "c1" and rows[0]["status"] == "resign" and "time" in rows[0]
     assert not any("theirs" in path for path, _ in fake.posts) and ("/api/challenge/c1/accept", {}) in fake.posts
 
 

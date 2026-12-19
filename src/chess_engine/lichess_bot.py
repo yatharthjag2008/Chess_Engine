@@ -17,7 +17,9 @@ from __future__ import annotations
 import json
 import time
 from collections.abc import Callable, Iterator
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
+from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any, Protocol
 
 import chess
@@ -207,6 +209,7 @@ class GameRecord:
     speed: str | None
     status: str                      # Lichess's final status: mate, resign, outoftime, draw, aborted, ...
     winner: str | None               # "white", "black" or None (a draw, or no result)
+    opponent_title: str | None = None   # "BOT" for a bot, a title such as "FM", or None (a person without one)
 
     @property
     def score(self) -> float | None:
@@ -291,7 +294,7 @@ def play_game_record(client: LichessClient, game_id: str, username: str, make_bo
     return GameRecord(game_id, "white" if color == chess.WHITE else "black", bot.rating,
                       str(opponent.get("name") or opponent.get("id") or "?"), opponent.get("rating"),
                       bool(opponent.get("provisional")), bool(full.get("rated")),
-                      (full.get("speed") or None), result, winner[0])
+                      (full.get("speed") or None), result, winner[0], opponent.get("title") or None)
 
 
 # --------------------------------------------------------------------------- the account
@@ -299,13 +302,14 @@ def play_game_record(client: LichessClient, game_id: str, username: str, make_bo
 
 def run_bot(client: LichessClient, make_bot: BotFactory, policy: ChallengePolicy | None = None,
             settings: GameSettings | None = None, username: str | None = None, max_games: int | None = None,
-            log: Callable[[str], None] = print, only_accepted: bool = False) -> int:
+            log: Callable[[str], None] = print, only_accepted: bool = False, record: Path | None = None) -> int:
     """Answer challenges and play games until the event stream ends or ``max_games`` games were played.
 
     Games are played one at a time (a challenge arriving meanwhile waits in the stream and is answered after
     the game). With ``only_accepted`` it plays only the games of challenges it accepted itself, leaving the
     account's other games (such as those of scripts/lichess_strength.py, running at the same time) alone.
-    Returns the number of games played.
+    With ``record``, each finished game is appended to that JSON-lines file (a :class:`GameRecord`, its score and
+    the time), as the strength test records its games. Returns the number of games played.
     """
     policy = policy or ChallengePolicy()
     username = username or client.account()["id"]
@@ -331,9 +335,16 @@ def run_bot(client: LichessClient, make_bot: BotFactory, policy: ChallengePolicy
             if only_accepted and game_id not in accepted:
                 continue                                   # another program's game on this account
             try:
-                play_game(client, game_id, username, make_bot, settings, log)
+                game = play_game_record(client, game_id, username, make_bot, settings, log)
             except LichessError as exc:
                 log(f"game {game_id}: stopped ({exc})")
+            else:
+                if record is not None:
+                    record.parent.mkdir(parents=True, exist_ok=True)
+                    row = asdict(game) | {"score": game.score,
+                                          "time": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+                    with record.open("a", encoding="utf-8") as f:
+                        f.write(json.dumps(row) + "\n")
             played += 1
             if max_games is not None and played >= max_games:
                 break
