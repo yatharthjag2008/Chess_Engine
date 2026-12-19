@@ -1799,3 +1799,20 @@ weaker some other way, such as planning. A bot that errs like a person gets puni
 Lichess bot pool a poor stand-in for people. The labels now say what was measured (ratings against Lichess bots),
 and the site's note says that people may find the bot somewhat stronger. How much stronger can only be measured
 in games against people.
+
+### The model's sense of rating, measured as the bot uses it
+
+The comparison's "rating sense" tells the model a different rating for the mover but keeps the opponent's real
+one, and on Lichess the two are close, so the model could still read the level from the opponent. The bot is told
+one rating for both sides. `predict_split(..., conditioned_opponent=True)` moves both; on 20,000 test positions with
+the Colab model:
+
+| | top-1 gain from the real rating | log-likelihood gain | favourite move differs, 800-999 vs 2200+ |
+|---|---:|---:|---:|
+| the mover's rating only | +0.40 pts | +0.018 | 35.2% |
+| both ratings | +0.56 pts | +0.026 | 33.9% |
+
+So the opponent's rating was hiding only a little. The model does play differently by rating (a different favourite
+move in a third of positions), but people of every rating play the same move most of the time, so knowing the
+rating predicts few more of their moves. This is the limit of a move-prediction model on this data, not a bug in how
+the rating is fed in (every residual block is modulated by both ratings and the clocks).

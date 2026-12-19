@@ -142,11 +142,15 @@ def predict_split(
     conditioned_bucket: int | None = None,
     calibration_bins: int = 10,
     progress: Callable[[int, int], None] | None = None,
+    conditioned_opponent: bool = False,
 ) -> PredictionTable:
     """Score the first ``max_positions`` positions of ``dataset`` (all if None); see the module docstring.
 
     Args:
         conditioned_bucket: Tell the model every mover has this rating bucket (cross-rating evaluation).
+        conditioned_opponent: With ``conditioned_bucket``, tell it the opponent has that bucket too, as the bot is
+            told when it plays (the website and the dial give both sides its rating); otherwise the opponent's real
+            bucket stays, and the model can still read the level from it.
         progress: Called with ``(positions done, total)`` after every batch.
     """
     if not dataset.in_memory:
@@ -169,8 +173,10 @@ def predict_split(
         for batch in prefetch(first_batches(dataset, batch_size, max_positions), 2):
             inputs = inputs_from_batch(batch, ratings)
             if conditioned_bucket is not None:
-                inputs = type(inputs)(inputs.planes, torch.full_like(inputs.bucket, conditioned_bucket),
-                                      inputs.opp_bucket, inputs.context)
+                opponent = torch.full_like(inputs.opp_bucket, conditioned_bucket) if conditioned_opponent \
+                    else inputs.opp_bucket
+                inputs = type(inputs)(inputs.planes, torch.full_like(inputs.bucket, conditioned_bucket), opponent,
+                                      inputs.context)
             out = model(inputs.to(device))
             mask = torch.as_tensor(batch.legal_mask, device=device)
             probs = legal_probs(out.policy, mask, strict=False)
@@ -203,7 +209,8 @@ def predict_split(
     columns["key"] = sample_keys(dataset.samples.take(np.arange(done)))
     meta = {
         "split": dataset.split, "dataset": str(dataset.directory), "positions": done,
-        "conditioned_bucket": conditioned_bucket, "bucket_labels": ratings.bucket_labels(),
+        "conditioned_bucket": conditioned_bucket, "conditioned_opponent": bool(conditioned_opponent),
+        "bucket_labels": ratings.bucket_labels(),
         "seconds": round(time.perf_counter() - start, 1),
     }
     return PredictionTable(columns, hist, meta)

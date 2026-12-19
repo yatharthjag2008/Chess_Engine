@@ -71,7 +71,11 @@ def test_max_positions_and_conditioned_bucket(tiny_dataset: Path, default_config
     high = predict_split(_model(), dataset, default_config.ratings, max_positions=40, conditioned_bucket=7)
     assert np.array_equal(low["bucket"], first["bucket"])  # the true bucket is kept
     assert not np.allclose(low["target_prob"], high["target_prob"])
-    assert low.meta["conditioned_bucket"] == 0
+    assert low.meta["conditioned_bucket"] == 0 and not low.meta["conditioned_opponent"]
+    both = predict_split(_model(), dataset, default_config.ratings, max_positions=40, conditioned_bucket=0,
+                         conditioned_opponent=True)
+    assert both.meta["conditioned_opponent"] and np.array_equal(both["bucket"], first["bucket"])
+    assert not np.allclose(both["target_prob"], low["target_prob"]), "the opponent's bucket is moved too"
     with pytest.raises(ValueError, match="conditioned_bucket"):
         predict_split(_model(), dataset, default_config.ratings, conditioned_bucket=8)
     with pytest.raises(ValueError, match="in-memory"):

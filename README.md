@@ -79,8 +79,11 @@ PROGRESS.md.
 **The main limitation is the model's sense of rating.** It plays and predicts like a human, but it plays nearly
 the same way at every rating, so the dial changes style more than strength, estimates are pulled to the middle
 and "next level" moves rarely differ. Training on 10x the data helped, but only a little: told a player's real
-rating instead of one rating for everyone, the Colab model predicts +0.4 points more of their moves (the laptop
-model: +0.0). So the dial's strength comes mostly from how carefully the bot picks and from the blunder guard, not
+rating instead of one rating for everyone, the Colab model predicts +0.4 points more of their moves (+0.6 when the
+opponent's rating moves too, as when the bot plays; the laptop model: +0.0). It does play differently by rating
+(its favourite move differs between 800 and 2200 in a third of positions), but people of every rating play the
+same move most of the time, and against Stockfish the settings that imitate 900 and 2300 players measured only about
+580 Elo apart. So the dial's strength comes mostly from how carefully the bot picks and from the blunder guard, not
 from the rating it imitates.
 
 **The second is what a rating means.** The dial is measured against Lichess bots, the only rated opponents a
