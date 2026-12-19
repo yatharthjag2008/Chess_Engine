@@ -117,7 +117,8 @@ function renderDialNote() {
     const measured = ui.dial.scale && ui.dial.scale.kind === "lichess"
       ? `Measured on Lichess: each number is the Lichess rating the bot plays at (${ui.dial.scale.games} rated blitz `
         + `games against Lichess bots, with games against Stockfish in between), and ${ui.dial.min}-${ui.dial.max} is `
-        + `the range it really plays.`
+        + `the range it really plays. Bots punish mistakes harder than people do, so against people it may play `
+        + `somewhat stronger.`
       : `Measured in games: 100 points on this dial are 100 Elo of strength (bot games against Stockfish), anchored `
         + `at 1500, and ${ui.dial.min}-${ui.dial.max} is the range the bot really plays.`;
     note.textContent = `${measured} At ${label} it imitates players rated about ${imitates}, ${how}.`;

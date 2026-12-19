@@ -1773,3 +1773,29 @@ What this does and does not settle:
 - The strength test now keeps the dial it played (`dial.json` in its folder) and refuses a folder whose games were
   played with another dial. When Lichess limits challenges it tries again every 10 minutes for up to 16 hours,
   instead of stopping after 40 minutes.
+
+### How the bot played in those games: bots and people at one rating are not alike
+
+`scripts/lichess_errors.py` judges every move of a strength run with Stockfish (depth 10, the review's thresholds,
+as `accuracy_match.py` uses for real players). For the 54 games
+([errors](reports/lichess/colab_128x10_500k_best_model_strength/errors.md)):
+
+| old label (avg. opponent) | bot: avg. loss / blunders per 100 | opponents: avg. loss / blunders per 100 |
+|---|---:|---:|
+| 1000 (1238) | 85 cp / 2.6 | 54 cp / 1.1 |
+| 1500 (1493) | 56 cp / 2.4 | 38 cp / 0.5 |
+| 2000 (1914) | 47 cp / 0.5 | 18 cp / 0.0 |
+| 2400 (2527) | 33 cp / 0.0 | 11 cp / 0.0 |
+
+Real players on the same thresholds (validation games, `reports/accuracy/colab_128x10_500k`) lose on average 78 cp
+and blunder 3.5 times per 100 moves at 1400-1599, and 49 cp and 1.1 at 2200+. So the Lichess bots rated about 1240
+blundered about as rarely as 2200+ players, and those rated about 1490 lost fewer centipawns per move than 2200+
+players do. The old "1500" setting blundered less often (2.4) than real 1500 players (3.5), and still lost 13 of 14
+to bots rated about 1490.
+
+Errors in a game depend on its course (a lost position leaves few to make, a winning one is easier to play), so
+these compare roughly. But the gap is large: at one Lichess rating, bots err far less per move than people and are
+weaker some other way, such as planning. A bot that errs like a person gets punished by them. That makes the
+Lichess bot pool a poor stand-in for people. The labels now say what was measured (ratings against Lichess bots),
+and the site's note says that people may find the bot somewhat stronger. How much stronger can only be measured
+in games against people.

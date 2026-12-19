@@ -203,3 +203,22 @@ def test_a_bot_at_its_daily_limit_is_not_asked_again_until_it_may_play(tmp_path)
     assert logs[0] == "Tired has played its bot games for today (free from 08:35 UTC); trying another"
     assert set(load_busy(tmp_path / "busy.json", clock)) == {"tired"}, "a restarted run remembers"
     assert load_busy(tmp_path / "busy.json", datetime(2026, 12, 19, 9, 0, tzinfo=timezone.utc)) == {}
+
+
+def test_lichess_errors_tallies_each_label_and_side() -> None:
+    import importlib.util
+    from pathlib import Path
+
+    spec = importlib.util.spec_from_file_location(
+        "lichess_errors", Path(__file__).resolve().parents[1] / "scripts" / "lichess_errors.py")
+    script = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(script)
+    row = lambda label, who, moves, acc, cp, i, m, b: {"label": label, "who": who, "moves": moves, "accuracy": acc,  # noqa: E731
+                                                       "cp_loss": cp, "inaccuracy": i, "mistake": m, "blunder": b}
+    table = script.tally([row(1500, "opponent", 40, 90, 20, 1, 0, 0), row(1500, "bot", 30, 80, 60, 2, 1, 1),
+                          row(1500, "bot", 70, 90, 40, 3, 1, 2), row(1000, "bot", 0, 0, 0, 0, 0, 0)])
+    assert [(r["label"], r["who"]) for r in table] == [(1500, "bot"), (1500, "opponent")], "no moves: left out"
+    bot = table[0]
+    assert (bot["games"], bot["moves"], bot["accuracy"], bot["cp_loss"]) == (2, 100, 85.0, 46.0)
+    assert (bot["inaccuracy_per_100"], bot["mistake_per_100"], bot["blunder_per_100"]) == (5.0, 2.0, 3.0)
+    assert "| 1500 | bot | 2 | 100 | 85.0% | 46 | 5.0 | 2.0 | 3.0 |" in script.render(table, "run")
