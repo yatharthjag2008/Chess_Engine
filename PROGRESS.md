@@ -1837,3 +1837,10 @@ Two sources, both waiting for games:
 Lichess hides bot accounts' game histories from the API (404), so how the bots we played do against people could not
 be looked up, and the monthly database (which does have bot games: rated blitz games between a person and a bot are about 1 in 2,400 of all games)
 streamed too slowly here (0.3 MB/s) to collect enough.
+
+**Decision (2026-12-19): the labels stay on the scale measured on Lichess (800-2000)** until games against people say
+otherwise. It is the only scale measured in rated games; the old labels (anchored on Stockfish games) were 230-620 too
+high there. If it is wrong, it is wrong the safer way: a bot a little stronger than its number, rather than a "1500"
+that players rated 1100 beat. The site's note already says it may play somewhat stronger against people. Switching
+back is one command (`calibrate_dial.py --analyze-only --lichess` with no folders, then copy the dial to the
+calibration folder), should the people's games call for it.
