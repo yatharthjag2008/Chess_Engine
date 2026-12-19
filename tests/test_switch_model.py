@@ -42,7 +42,8 @@ def test_only_the_bot_model_line_changes() -> None:
     assert yaml.safe_load(updated)["bot"]["model"] == "checkpoints/colab_128x10/best_model.pt"
     changed = [(a, b) for a, b in zip(text.splitlines(), updated.splitlines()) if a != b]
     assert len(changed) == 1 and changed[0][1].endswith("# trained model file (relative to the project root)")
-    assert script.set_bot_model(updated, "checkpoints/laptop_64x6/best_model.pt") == text
+    original = yaml.safe_load(text)["bot"]["model"]                 # whichever model the site runs now
+    assert script.set_bot_model(updated, original) == text
     with pytest.raises(ValueError, match="bot.model"):
         script.set_bot_model("data:\n  x: 1\n", "m.pt")
 

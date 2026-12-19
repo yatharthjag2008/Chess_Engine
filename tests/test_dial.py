@@ -66,6 +66,17 @@ def test_the_ladder_dial_builds_from_the_ladder_run(tmp_path) -> None:
     assert 600 < built["anchor_strength"] < 900
 
 
+def test_the_anchor_keeps_its_label_on_a_plateau() -> None:
+    # 1200 and 1500 measured alike (their pooled labels differ from 1500 only by rounding): the label 1500 still plays
+    # at the anchor 1500, not at the lowest input of the plateau; other plateaus give their lowest input.
+    bots = [{"dial": d, "measured": m, "interval": [m - 100, m + 100]}
+            for d, m in [(700, 1138.0), (900, 1131.0), (1200, 1253.1), (1500, 1241.8), (1800, 1458.0)]]
+    c = calibrate(bots, anchor=1500)
+    assert c.input_for(1500) == 1500
+    assert c.input_for(c.label_for(700)) == 700, "a plateau without the anchor: its lowest input"
+    assert 900 < c.input_for(1450) < 1200
+
+
 def test_the_committed_dial_is_calibrated_to_game_strength() -> None:
     """site/data/dial.json comes from scripts/calibrate_dial.py: labels are measured strength, anchored at 1500, and
     each label plays with the settings of its position on the strength path."""

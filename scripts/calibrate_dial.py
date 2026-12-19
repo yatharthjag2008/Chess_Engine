@@ -12,7 +12,8 @@ steps are measured Elo steps:
   guarded run's games at 900-2300 are reused. All of it goes on Stockfish's Elo scale (elo_validation's analysis).
 - **The dial.** The measured strengths are made non-decreasing (isotonic regression), the fitted 1500 setting keeps
   the label 1500, and every other label is 1500 plus the measured Elo difference (chess_engine.eval.dial). A label
-  plays at the lowest path position that measured that strength; only measured strengths are offered.
+  plays at the lowest path position that measured that strength (the 1500 label at the 1500 position, even where
+  others measured alike); only measured strengths are offered.
 
 So the rating imitated is no longer always the label: a strong label may imitate 2300 players with a tight guard, a
 weak one 900 players with loose sampling. The anchor is an assumption: the measurements are differences on

@@ -123,7 +123,7 @@ evaluation:                      # step 7: move-match accuracy, baselines, calib
   seed: 0
 
 bot:                             # step 8: playing against the model
-  model: checkpoints/laptop_64x6/best_model.pt   # trained model file (relative to the project root)
+  model: checkpoints/colab_128x10_500k/best_model.pt   # trained model file (relative to the project root)
   rating: 1500                   # the rating the bot plays like
   # How moves are picked from the model's probabilities. temperature 1 plays each move as often as
   # the model says humans at that rating do; below 1 favours their most common moves, 0 always plays

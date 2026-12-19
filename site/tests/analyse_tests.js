@@ -24,10 +24,12 @@ test("a real game: the estimates match Python's (estimate_rating with the same m
   $("player-name").value = "";
   const result = await analyse.estimate();
   equal(result.results.length, 2);
-  // Python, moves alone: player01 1753.78 (1421.44-2060.46), player02 2023.71 (1672.91-2351.50), 60 moves each;
-  // with the opponent prior: player01 1790.22 (1696.72-1874.11), player02 1835.29 (1740.93-1919.47).
-  const alone = [[1753.78, 1421.44, 2060.46], [2023.71, 1672.91, 2351.5]];
-  const paired = [[1790.22, 1696.72, 1874.11], [1835.29, 1740.93, 1919.47]];
+  // Python with the site's model (colab_128x10_500k), prior and tempers, this game alone (estimate_rating; the
+  // opponent prior is opponent_log_prior with data.opponent's sigma and temper). A new model changes them.
+  // Moves alone: player01 1876.90 (1567.76-2155.50), player02 1832.01 (1506.94-2098.01), 60 moves each;
+  // with the opponent prior: player01 1799.19 (1705.33-1882.97), player02 1833.94 (1740.63-1916.12).
+  const alone = [[1876.9, 1567.76, 2155.5], [1832.01, 1506.94, 2098.01]];
+  const paired = [[1799.19, 1705.33, 1882.97], [1833.94, 1740.63, 1916.12]];
   result.results.forEach(({ estimate, movesOnly }, i) => {
     for (const [e, expected] of [[movesOnly, alone[i]], [estimate, paired[i]]]) {
       const got = [e.estimate, e.low, e.high];
@@ -37,8 +39,8 @@ test("a real game: the estimates match Python's (estimate_rating with the same m
     assert(estimate.withOpponent && !movesOnly.withOpponent);
   });
   const rows = [...$("estimate-list").querySelectorAll("li")].map((li) => li.textContent);
-  assert(rows[0].startsWith("player01 (White, rated 1825 in the game, against 1790): about 1790 (80% range 1700-1870, "
-    + "from 60 moves), with the opponent's rating. From the moves alone: about 1750 (80% range 1420-2060, from 60 moves)."), rows[0]);
+  assert(rows[0].startsWith("player01 (White, rated 1825 in the game, against 1790): about 1800 (80% range 1710-1880, "
+    + "from 60 moves), with the opponent's rating. From the moves alone: about 1880 (80% range 1570-2160, from 60 moves)."), rows[0]);
   assert(rows[1].includes("vs. player01, 2026.10.01, 1/2-1/2"), rows[1]);
   assert($("overall").hidden, "no combined estimate without a player");
   equal($("estimate-status").textContent, "Done: 120 moves scored at every rating.");

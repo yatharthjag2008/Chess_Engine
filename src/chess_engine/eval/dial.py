@@ -9,7 +9,8 @@ played alike, and 2000 measured no stronger than 1700. The dial's *labels* shoul
 2. a label differs from another by exactly the measured Elo difference of their inputs, with one **anchor**: the
    input 1500 (the middle of the training data) keeps the label 1500. The measurements are on Stockfish's Elo
    scale, not Lichess's, so differences are meaningful and the anchor is an assumption, not a measurement;
-3. a label is turned back into the input that plays at that strength (the lowest one, where several play alike).
+3. a label is turned back into the input that plays at that strength (the lowest one, where several play alike,
+   except that the anchor always plays at its own input).
 
 So the dial only offers the strengths the bot can actually play, and steps on it are real Elo steps.
 
@@ -81,15 +82,19 @@ class DialCalibration:
         return float(np.interp(rating_input, self.inputs, self.labels))
 
     def input_for(self, label: float) -> int:
-        """The lowest input that plays at ``label`` (labels outside the range give the end settings)."""
+        """The lowest input that plays at ``label``, the anchor at its own label (labels outside the range give the
+        end settings)."""
         inputs, labels = self.inputs, self.labels
         if label <= labels[0]:
             return int(inputs[0])
         if label >= labels[-1]:
             return int(inputs[-1])
-        i = int(np.searchsorted(labels, label, side="left"))   # first point with label >= target
-        if labels[i] == label:
-            return int(inputs[i])
+        # On a label (a plateau where several inputs measured alike, up to rounding): its lowest input, unless the
+        # anchor is on it, which keeps its own label by definition (a newly trained model measured 1200 and 1500 alike).
+        on = inputs[np.isclose(labels, label, rtol=0, atol=1e-6)]
+        if len(on):
+            return self.anchor if self.anchor in on else int(on[0])
+        i = int(np.searchsorted(labels, label, side="left"))   # first point with label > target
         t = (label - labels[i - 1]) / (labels[i] - labels[i - 1])
         return int(round(inputs[i - 1] + t * (inputs[i] - inputs[i - 1])))
 

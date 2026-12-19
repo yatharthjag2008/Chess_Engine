@@ -1,0 +1,3 @@
+# Written by scripts/switch_model.py: configs/default.yaml with this model as the bot's.
+bot:
+  model: checkpoints/colab_128x10_500k/best_model.pt
