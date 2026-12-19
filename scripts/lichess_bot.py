@@ -50,6 +50,9 @@ def main(argv: list[str] | None = None, write: Callable[[str], None] = print, se
     parser.add_argument("--no-guard", action="store_true",
                         help="play without the blunder guard (bot.guard in the config; needs Stockfish)")
     parser.add_argument("--max-games", type=int, default=None, help="stop after this many games")
+    parser.add_argument("--only-accepted", action="store_true",
+                        help="play only games from challenges this run accepts (another program, such as "
+                             "scripts/lichess_strength.py, plays the account's other games)")
     parser.add_argument("--model", default=None)
     parser.add_argument("--config", default=None)
     args = parser.parse_args(argv)
@@ -87,7 +90,8 @@ def main(argv: list[str] | None = None, write: Callable[[str], None] = print, se
         try:
             played = run_bot(client, lambda rating: make_bot(predictor, rating, sampling, guard,
                                                              explicit_sampling=args.temperature is not None),
-                             policy, settings, username=account["id"], max_games=args.max_games, log=write)
+                             policy, settings, username=account["id"], max_games=args.max_games, log=write,
+                             only_accepted=args.only_accepted)
         finally:
             if guard is not None:
                 guard.close()

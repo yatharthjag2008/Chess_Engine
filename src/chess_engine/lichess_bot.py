@@ -299,15 +299,18 @@ def play_game_record(client: LichessClient, game_id: str, username: str, make_bo
 
 def run_bot(client: LichessClient, make_bot: BotFactory, policy: ChallengePolicy | None = None,
             settings: GameSettings | None = None, username: str | None = None, max_games: int | None = None,
-            log: Callable[[str], None] = print) -> int:
+            log: Callable[[str], None] = print, only_accepted: bool = False) -> int:
     """Answer challenges and play games until the event stream ends or ``max_games`` games were played.
 
     Games are played one at a time (a challenge arriving meanwhile waits in the stream and is answered after
-    the game). Returns the number of games played.
+    the game). With ``only_accepted`` it plays only the games of challenges it accepted itself, leaving the
+    account's other games (such as those of scripts/lichess_strength.py, running at the same time) alone.
+    Returns the number of games played.
     """
     policy = policy or ChallengePolicy()
     username = username or client.account()["id"]
     played = 0
+    accepted: set[str] = set()
     for event in client.stream_events():
         kind = event.get("type")
         if kind == "challenge":
@@ -319,11 +322,14 @@ def run_bot(client: LichessClient, make_bot: BotFactory, policy: ChallengePolicy
             if reason is None:
                 log(f"accepting {challenge.get('speed')} challenge from {who}")
                 client.accept(challenge["id"])
+                accepted.add(challenge["id"])
             else:
                 log(f"declining challenge from {who} ({reason})")
                 client.decline(challenge["id"], reason)
         elif kind == "gameStart":
             game_id = event.get("game", {}).get("gameId") or event.get("game", {}).get("id")
+            if only_accepted and game_id not in accepted:
+                continue                                   # another program's game on this account
             try:
                 play_game(client, game_id, username, make_bot, settings, log)
             except LichessError as exc:

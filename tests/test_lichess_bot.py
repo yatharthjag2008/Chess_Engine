@@ -207,6 +207,23 @@ def test_run_bot_answers_challenges_and_plays() -> None:
     assert not any("g2" in path for path, _ in fake.posts)
 
 
+def test_run_bot_can_leave_other_programs_games_alone() -> None:
+    """With only_accepted, a game the account started elsewhere (the strength test's challenge) is not played."""
+    from chess_engine.lichess_bot import run_bot
+
+    events = [
+        {"type": "gameStart", "game": {"gameId": "theirs"}},
+        {"type": "challenge", "challenge": _challenge() | {"id": "c1", "challenger": {"id": "fan", "name": "Fan"}}},
+        {"type": "gameStart", "game": {"gameId": "c1"}},
+    ]
+    fake = FakeLichess({"/api/stream/event": FakeResponse(lines=events),
+                        "/api/bot/game/stream/c1": FakeResponse(lines=_game(True, ["a2a3"], "resign"))})
+    played = run_bot(LichessClient(TOKEN, session=fake), ScriptedBot, username="humanbot", log=lambda _: None,
+                     only_accepted=True)
+    assert played == 1
+    assert not any("theirs" in path for path, _ in fake.posts) and ("/api/challenge/c1/accept", {}) in fake.posts
+
+
 def test_run_bot_survives_a_broken_game() -> None:
     from chess_engine.lichess_bot import run_bot
 
