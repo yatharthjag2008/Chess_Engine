@@ -95,8 +95,10 @@ local and network setups above were.
 
 It accepts standard challenges at the speeds you allow and plays one game at a time until you press Ctrl+C. The
 token is only sent to Lichess, in the request header, and is never printed. Lichess's rules for bots apply (the
-account must be marked as a bot and must not play on behalf of a person). This integration is tested against a
-fake Lichess only; it has not been run on a real account.
+account must be marked as a bot and must not play on behalf of a person). It has been run on a real account
+(2026-12): with `--match-opponent` it plays at each opponent's rating, kept within the measured dial's range;
+`--only-accepted` plays only the challenges it accepted, so `lichess_strength.py` can use the account at the same
+time. A game whose stream drops is reconnected (Lichess resends the whole game).
 
 **Measuring the dial on Lichess.** `scripts/lichess_strength.py` uses the same BOT account to check whether the
 website's dial labels match Lichess ratings. Give the token the `challenge:read` scope as well as `bot:play` (it
@@ -109,6 +111,20 @@ It plays as the website does (the calibrated dial and the blunder guard, so Stoc
 established bots online rated within 150 of each label, one game at a time, and writes each label's performance
 rating to `reports/lichess/<model>_strength/report.md`. 80 games of 3+2 take about 8-10 hours; stop it with Ctrl+C
 and run the same command later to continue (finished games are kept; a game interrupted midway is lost on time).
+
+What to expect, from the first run (2026-12-19):
+
+- **Lichess allows about 200 challenges a day**, declined ones and refused ones included; then it answers HTTP 429
+  and the script tries again every 10 minutes (up to 16 hours). The first run got 54 games out of it.
+- Many bots have played their 100 games against bots for the day. Lichess says when each may play again; the
+  script remembers that (`busy.json`) and does not ask them before then.
+- The folder keeps a copy of the dial it played (`dial.json`). A run with another dial needs a new folder:
+  `--out reports/lichess/<model>_strength_2`. `scripts/calibrate_dial.py --analyze-only` then puts the labels on
+  Lichess's scale from every `<model>_strength*` folder.
+- `python scripts/lichess_errors.py reports/lichess/<model>_strength` judges every move of the games with Stockfish
+  (accuracy, mistakes and blunders per 100 moves, for the bot and its opponents).
+- The opponents are bots, which err far less per move than people of the same rating; see PROGRESS.md
+  ("bots and people at one rating are not alike") before reading the labels as ratings against people.
 
 ## Publishing styles and ghosts to the website
 
