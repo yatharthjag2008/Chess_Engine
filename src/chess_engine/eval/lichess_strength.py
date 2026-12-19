@@ -22,7 +22,7 @@ import time
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -120,6 +120,7 @@ def run_strength_test(client: LichessClient, make_bot: Callable[[int], Any], lab
                       max_failures: int = 40, log: Callable[[str], None] = print,
                       sleep: Callable[[float], None] = time.sleep, rng: random.Random | None = None,
                       limited_wait: float = 600.0, max_limited: float = 26 * 3600.0,
+                      declined_rest: float = 6 * 3600.0, unanswered_rest: float = 3600.0,
                       now: Callable[[], datetime] = lambda: datetime.now(timezone.utc)) -> int:
     """Challenge bots and play until every label has ``games`` counted games (or too many challenges in a row
     fail); returns the number of games played in this run. Games already in ``out`` count.
@@ -128,7 +129,9 @@ def run_strength_test(client: LichessClient, make_bot: Callable[[int], Any], lab
     24 hours from the first challenge, so the default wait outlasts it), it waits
     ``limited_wait`` seconds between tries, which do not count as failures, and stops after ``max_limited`` seconds
     of waiting in a row. Every challenge counts towards that limit, so a bot that has played its 100 bot games today
-    is not asked again until the time Lichess gives (kept in busy.json next to the games, for a restarted run)."""
+    is not asked again until the time Lichess gives (kept in busy.json next to the games, for a restarted run).
+    Likewise a bot that declines is not asked again for ``declined_rest`` seconds, and one that does not answer for
+    ``unanswered_rest``: asked again at once, they mostly refuse again, and each refusal spends a challenge."""
     rng = rng or random.Random()
     speed = "blitz" if limit + 40 * increment < 480 else "rapid"
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -200,6 +203,10 @@ def run_strength_test(client: LichessClient, make_bot: Callable[[int], Any], lab
                     pass
             log(f"{opponent.name} ({opponent.rating}) did not accept ({'no answer' if status == 'created' else status})")
             skip.add(opponent.name.lower())
+            rest = unanswered_rest if status == "created" else declined_rest
+            busy[opponent.name.lower()] = max(busy.get(opponent.name.lower(), moment),
+                                              moment + timedelta(seconds=rest))
+            save_busy(busy_path, busy)
             failures += 1
             continue
         failures = 0

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import random
+from datetime import datetime, timedelta, timezone
 
 import numpy as np
 import pytest
@@ -112,6 +113,11 @@ def test_run_challenges_bots_and_records_games(tmp_path) -> None:
                                              "color": "random", "variant": "standard"}
     assert run_strength_test(LichessClient(TOKEN, session=fake), _Bot, [1500], 1, out, "humanbot",
                              log=logs.append, sleep=lambda _: None) == 0, "games already played count"
+    from chess_engine.eval.lichess_strength import load_busy
+
+    resting = load_busy(tmp_path / "busy.json", datetime.now(timezone.utc))
+    assert set(resting) == {"shy"}, "a bot that declined is left alone for a while"
+    assert resting["shy"] > datetime.now(timezone.utc) + timedelta(hours=5)
 
 
 def test_run_gives_up_when_nobody_accepts(tmp_path) -> None:
