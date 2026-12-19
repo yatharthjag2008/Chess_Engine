@@ -121,6 +121,7 @@ def run_strength_test(client: LichessClient, make_bot: Callable[[int], Any], lab
                       sleep: Callable[[float], None] = time.sleep, rng: random.Random | None = None,
                       limited_wait: float = 600.0, max_limited: float = 26 * 3600.0,
                       declined_rest: float = 6 * 3600.0, unanswered_rest: float = 3600.0,
+                      network_wait: float = 60.0, max_network: int = 360,
                       now: Callable[[], datetime] = lambda: datetime.now(timezone.utc)) -> int:
     """Challenge bots and play until every label has ``games`` counted games (or too many challenges in a row
     fail); returns the number of games played in this run. Games already in ``out`` count.
@@ -131,7 +132,9 @@ def run_strength_test(client: LichessClient, make_bot: Callable[[int], Any], lab
     of waiting in a row. Every challenge counts towards that limit, so a bot that has played its 100 bot games today
     is not asked again until the time Lichess gives (kept in busy.json next to the games, for a restarted run).
     Likewise a bot that declines is not asked again for ``declined_rest`` seconds, and one that does not answer for
-    ``unanswered_rest``: asked again at once, they mostly refuse again, and each refusal spends a challenge."""
+    ``unanswered_rest``: asked again at once, they mostly refuse again, and each refusal spends a challenge.
+    A network error (the connection to Lichess dropped) is waited out: it tries again every ``network_wait``
+    seconds and stops after ``max_network`` errors in a row; a game it cuts short is not counted."""
     rng = rng or random.Random()
     speed = "blitz" if limit + 40 * increment < 480 else "rapid"
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -143,14 +146,32 @@ def run_strength_test(client: LichessClient, make_bot: Callable[[int], Any], lab
     busy = load_busy(busy_path, now())
     failures = played_now = 0
     limited = 0.0                                   # seconds waited in a row for Lichess's challenge limit
+    network = 0                                     # network errors in a row
+
+    def network_error(exc: OSError) -> bool:
+        """Log a dropped connection and wait; False once there have been too many in a row."""
+        nonlocal network
+        network += 1
+        if network >= max_network:
+            log(f"stopping: {network} network errors in a row (last: {exc})")
+            return False
+        log(f"network error ({exc}); trying again in {network_wait / 60:g} minute(s)")
+        sleep(network_wait)
+        return True
+
     while (label := next_label(labels, done, games)) is not None:
         if failures >= max_failures:
             log(f"stopping: {failures} challenges in a row were not accepted")
             break
         moment = now()
         resting = {name for name, when in busy.items() if when > moment}
-        opponent = pick_opponent(client.online_bots(), label, speed, played, skip | resting, username, window,
-                                 min_games, rng)
+        try:
+            bots = client.online_bots()
+        except OSError as exc:
+            if not network_error(exc):
+                break
+            continue
+        opponent = pick_opponent(bots, label, speed, played, skip | resting, username, window, min_games, rng)
         if opponent is None:
             log("no bot to challenge right now; waiting a minute")
             failures += 1
@@ -159,6 +180,10 @@ def run_strength_test(client: LichessClient, make_bot: Callable[[int], Any], lab
             continue
         try:
             challenge = client.challenge(opponent.name, limit, increment, rated)
+        except OSError as exc:
+            if not network_error(exc):
+                break
+            continue
         except LichessError as exc:
             if exc.status == 429:
                 if limited >= max_limited:
@@ -181,6 +206,7 @@ def run_strength_test(client: LichessClient, make_bot: Callable[[int], Any], lab
                 else:
                     log(f"could not challenge {opponent.name} ({exc})")
             continue
+        network = 0
         if limited:
             log(f"Lichess takes challenges again (after {limited / 60:.0f} minutes)")
             limited = 0.0
@@ -190,6 +216,8 @@ def run_strength_test(client: LichessClient, make_bot: Callable[[int], Any], lab
             waited += 2
             try:
                 status = client.challenge_status(challenge)
+            except OSError:
+                continue                            # asked again two seconds later; unanswered at the end
             except LichessError as exc:
                 if exc.status in (401, 403):
                     raise LichessError("reading a challenge's answer needs a token with the challenge:read scope "
@@ -199,7 +227,7 @@ def run_strength_test(client: LichessClient, make_bot: Callable[[int], Any], lab
             if status == "created":
                 try:
                     client.cancel_challenge(challenge)
-                except LichessError:
+                except (LichessError, OSError):
                     pass
             log(f"{opponent.name} ({opponent.rating}) did not accept ({'no answer' if status == 'created' else status})")
             skip.add(opponent.name.lower())
@@ -214,7 +242,7 @@ def run_strength_test(client: LichessClient, make_bot: Callable[[int], Any], lab
         try:
             record = play_game_record(client, challenge, username, lambda _rating: make_bot(label),
                                       GameSettings(rating=label), log)
-        except LichessError as exc:
+        except (LichessError, OSError) as exc:
             log(f"game {challenge}: stopped ({exc})")
             continue
         row = asdict(record) | {"label": label, "score": record.score,

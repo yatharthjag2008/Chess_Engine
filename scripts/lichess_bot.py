@@ -95,7 +95,8 @@ def main(argv: list[str] | None = None, write: Callable[[str], None] = print, se
             played = run_bot(client, lambda rating: make_bot(predictor, rating, sampling, guard,
                                                              explicit_sampling=args.temperature is not None),
                              policy, settings, username=account["id"], max_games=args.max_games, log=write,
-                             only_accepted=args.only_accepted, record=Path(args.record) if args.record else None)
+                             only_accepted=args.only_accepted, record=Path(args.record) if args.record else None,
+                             reconnect_wait=30.0)
         finally:
             if guard is not None:
                 guard.close()

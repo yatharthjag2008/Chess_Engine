@@ -165,6 +165,38 @@ def test_a_challenge_limit_is_waited_out_without_counting_as_failures(tmp_path) 
     assert logs[-1] == "stopping: Lichess has limited challenges for 0.8 hours"
 
 
+class _Flaky(FakeLichess):
+    """The first ``drops`` requests fail as a dropped connection does (requests raises an OSError)."""
+
+    def __init__(self, routes, drops: int) -> None:
+        super().__init__(routes)
+        self.drops = drops
+
+    def get(self, url: str, **kwargs):
+        if self.drops:
+            self.drops -= 1
+            raise ConnectionError("Remote end closed connection without response")
+        return super().get(url, **kwargs)
+
+
+def test_a_dropped_connection_is_waited_out(tmp_path) -> None:
+    routes = {"/api/bot/online?nb=200": FakeResponse(lines=[_bot("Near", 1500)]),
+              "/api/challenge/g1/show": FakeResponse(body={"status": "accepted"}),
+              "/api/bot/game/stream/g1": FakeResponse(lines=_game_stream("g1", False, "white", "resign"))}
+    fake = _Flaky(routes, drops=2)
+    fake.fail_posts["/api/challenge/Near"] = FakeResponse(200, {"challenge": {"id": "g1"}})
+    logs: list[str] = []
+    waits: list[float] = []
+    assert run_strength_test(LichessClient(TOKEN, session=fake), _Bot, [1500], 1, tmp_path / "g.jsonl", "humanbot",
+                             log=logs.append, sleep=waits.append, network_wait=60) == 1
+    assert logs[0].startswith("network error (Remote end closed") and logs[1].startswith("network error")
+    assert waits[:2] == [60, 60]
+    fake = _Flaky(routes, drops=10)
+    assert run_strength_test(LichessClient(TOKEN, session=fake), _Bot, [1500], 1, tmp_path / "h.jsonl", "humanbot",
+                             log=logs.append, sleep=lambda _: None, max_network=3) == 0
+    assert logs[-1].startswith("stopping: 3 network errors in a row")
+
+
 def test_the_script_keeps_the_dial_it_plays_and_never_mixes_two(tmp_path) -> None:
     import importlib.util
     from pathlib import Path

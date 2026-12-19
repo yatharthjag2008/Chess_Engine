@@ -302,8 +302,12 @@ def play_game_record(client: LichessClient, game_id: str, username: str, make_bo
 
 def run_bot(client: LichessClient, make_bot: BotFactory, policy: ChallengePolicy | None = None,
             settings: GameSettings | None = None, username: str | None = None, max_games: int | None = None,
-            log: Callable[[str], None] = print, only_accepted: bool = False, record: Path | None = None) -> int:
+            log: Callable[[str], None] = print, only_accepted: bool = False, record: Path | None = None,
+            reconnect_wait: float | None = None, sleep: Callable[[float], None] = time.sleep) -> int:
     """Answer challenges and play games until the event stream ends or ``max_games`` games were played.
+
+    With ``reconnect_wait`` (seconds) it does not stop when the event stream ends or the connection to Lichess
+    drops: it waits and connects again (Lichess then resends pending challenges), for as long as it runs.
 
     Games are played one at a time (a challenge arriving meanwhile waits in the stream and is answered after
     the game). With ``only_accepted`` it plays only the games of challenges it accepted itself, leaving the
@@ -315,37 +319,54 @@ def run_bot(client: LichessClient, make_bot: BotFactory, policy: ChallengePolicy
     username = username or client.account()["id"]
     played = 0
     accepted: set[str] = set()
-    for event in client.stream_events():
-        kind = event.get("type")
-        if kind == "challenge":
-            challenge = event.get("challenge", {})
-            if str(challenge.get("challenger", {}).get("id", "")).lower() == username.lower():
-                continue                                   # our own challenge to someone else
-            who = challenge.get("challenger", {}).get("name", "?")
-            reason = challenge_decision(challenge, policy, active_games=0)
-            if reason is None:
-                log(f"accepting {challenge.get('speed')} challenge from {who}")
-                client.accept(challenge["id"])
-                accepted.add(challenge["id"])
-            else:
-                log(f"declining challenge from {who} ({reason})")
-                client.decline(challenge["id"], reason)
-        elif kind == "gameStart":
-            game_id = event.get("game", {}).get("gameId") or event.get("game", {}).get("id")
-            if only_accepted and game_id not in accepted:
-                continue                                   # another program's game on this account
-            try:
-                game = play_game_record(client, game_id, username, make_bot, settings, log)
-            except LichessError as exc:
-                log(f"game {game_id}: stopped ({exc})")
-            else:
-                if record is not None:
-                    record.parent.mkdir(parents=True, exist_ok=True)
-                    row = asdict(game) | {"score": game.score,
-                                          "time": datetime.now(timezone.utc).isoformat(timespec="seconds")}
-                    with record.open("a", encoding="utf-8") as f:
-                        f.write(json.dumps(row) + "\n")
-            played += 1
-            if max_games is not None and played >= max_games:
-                break
-    return played
+    finished: set[str] = set()                             # games played (a resent gameStart is not replayed)
+    while True:
+        try:
+            for event in client.stream_events():
+                kind = event.get("type")
+                if kind == "challenge":
+                    challenge = event.get("challenge", {})
+                    if str(challenge.get("challenger", {}).get("id", "")).lower() == username.lower():
+                        continue                           # our own challenge to someone else
+                    if challenge.get("id") in accepted:
+                        continue                           # resent after a reconnect
+                    who = challenge.get("challenger", {}).get("name", "?")
+                    reason = challenge_decision(challenge, policy, active_games=0)
+                    try:
+                        if reason is None:
+                            log(f"accepting {challenge.get('speed')} challenge from {who}")
+                            client.accept(challenge["id"])
+                            accepted.add(challenge["id"])
+                        else:
+                            log(f"declining challenge from {who} ({reason})")
+                            client.decline(challenge["id"], reason)
+                    except LichessError as exc:              # withdrawn meanwhile, say
+                        log(f"challenge from {who}: {exc}")
+                elif kind == "gameStart":
+                    game_id = event.get("game", {}).get("gameId") or event.get("game", {}).get("id")
+                    if (only_accepted and game_id not in accepted) or game_id in finished:
+                        continue                           # another program's game on this account
+                    try:
+                        game = play_game_record(client, game_id, username, make_bot, settings, log)
+                    except (LichessError, OSError) as exc:
+                        log(f"game {game_id}: stopped ({exc})")
+                    else:
+                        if record is not None:
+                            record.parent.mkdir(parents=True, exist_ok=True)
+                            row = asdict(game) | {"score": game.score,
+                                                  "time": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+                            with record.open("a", encoding="utf-8") as f:
+                                f.write(json.dumps(row) + "\n")
+                    finished.add(game_id)
+                    played += 1
+                    if max_games is not None and played >= max_games:
+                        return played
+        except OSError as exc:
+            if reconnect_wait is None:
+                raise
+            log(f"lost the connection to Lichess ({exc}); connecting again in {reconnect_wait:g} s")
+        else:
+            if reconnect_wait is None:
+                return played
+            log(f"Lichess closed the event stream; connecting again in {reconnect_wait:g} s")
+        sleep(reconnect_wait)

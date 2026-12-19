@@ -262,3 +262,35 @@ def test_lichess_people_adds_up_people_and_bots_apart(tmp_path) -> None:
     path = tmp_path / "g.jsonl"
     path.write_text("".join(json.dumps(r) + "\n" for r in records))
     assert script.main([str(path)]) == 0 and script.main([str(tmp_path / "none.jsonl")]) == 1
+
+
+def test_run_bot_connects_again_when_lichess_drops_the_connection() -> None:
+    """With reconnect_wait, a dropped connection or a closed event stream is waited out, and a challenge Lichess
+    resends after the reconnect is not accepted twice."""
+    from chess_engine.lichess_bot import run_bot
+
+    challenge = {"type": "challenge", "challenge": _challenge() | {"id": "c1", "challenger": {"id": "fan", "name": "Fan"}}}
+    streams = [ConnectionError("Remote end closed connection without response"), [challenge], [challenge,
+               {"type": "gameStart", "game": {"gameId": "c1"}}]]
+
+    class Dropping(FakeLichess):
+        def get(self, url: str, **kwargs):
+            if url.endswith("/api/stream/event"):
+                item = streams.pop(0)
+                if isinstance(item, Exception):
+                    raise item
+                return FakeResponse(lines=item)
+            return super().get(url, **kwargs)
+
+    fake = Dropping({"/api/bot/game/stream/c1": FakeResponse(lines=_game(True, ["a2a3"], "resign"))})
+    logs: list[str] = []
+    waits: list[float] = []
+    assert run_bot(LichessClient(TOKEN, session=fake), ScriptedBot, username="humanbot", log=logs.append,
+                   max_games=1, reconnect_wait=30, sleep=waits.append) == 1
+    assert waits == [30, 30]
+    assert logs[0].startswith("lost the connection to Lichess (Remote end closed")
+    assert "Lichess closed the event stream; connecting again in 30 s" in logs
+    assert [path for path, _ in fake.posts].count("/api/challenge/c1/accept") == 1
+    fake = FakeLichess({"/api/stream/event": FakeResponse(lines=[])})
+    assert run_bot(LichessClient(TOKEN, session=fake), ScriptedBot, username="humanbot", log=logs.append) == 0, \
+        "without reconnect_wait it stops when the stream ends"
