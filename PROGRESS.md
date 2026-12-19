@@ -1772,7 +1772,10 @@ What this does and does not settle:
   then `python scripts/calibrate_dial.py --analyze-only` fits both runs.
 - The strength test now keeps the dial it played (`dial.json` in its folder) and refuses a folder whose games were
   played with another dial. When Lichess limits challenges it tries again every 10 minutes for up to 26 hours,
-  instead of stopping after 40 minutes.
+  instead of stopping after 40 minutes. The limit is about 200 challenges a day, and run 1 needed 200 for its 55
+  games (61 declined, most of the rest refused by bots that had played their 100 bot games that day). So bots at
+  their daily limit are not asked again until Lichess says they are free, a bot that declines is left alone for
+  6 hours and one that does not answer for an hour (all kept in `busy.json`).
 
 ### How the bot played in those games: bots and people at one rating are not alike
 
