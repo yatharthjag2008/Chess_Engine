@@ -1760,7 +1760,11 @@ What this does and does not settle:
 - These are Lichess **bot** ratings. Bots mostly play each other, so their pool can drift from the human one, and the
   numbers suggest it does: the settings that make mistakes as often as real 900-2300 players now carry the labels
   1040-1450, a much narrower range. Labels between about 1100 and 1450 imitate real players; below, the bot picks
-  more loosely, and above, a stricter Stockfish check removes mistakes.
+  more loosely, and above, a stricter Stockfish check removes mistakes. One likely reason, and a direction for the
+  error: most opponents were engines, which punish every mistake, while people miss many. A bot that errs like a
+  person should score worse against engines than against people, so against people the same settings probably play
+  somewhat above their new labels. Maia, which plays a rating's most likely move instead of sampling, sits higher
+  (Maia 1500: about 1470). Only games against people can measure that gap.
 - At scores near 0% a performance leans on the one virtual draw added to each label, and labels 1800-2000 lie past
   the strongest tested one (1758) on the straight line. A second run with the new labels plays opponents near the
   new numbers, where scores near 50% give much tighter performances:
