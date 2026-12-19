@@ -82,7 +82,8 @@ def main(argv: list[str] | None = None, write: Callable[[str], None] = print, se
         settings = GameSettings(rating=args.rating, match_opponent=args.match_opponent, offset=args.offset, **limits)
         write(f"Playing as {account.get('username', account['id'])}: "
               + (f"each opponent's rating {args.offset:+d}" if args.match_opponent else f"rated {args.rating}")
-              + (f" (within {guard.dial.min}-{guard.dial.max}, the measured dial)" if limits else "")
+              + (f" (within {guard.dial.min}-{guard.dial.max}, the measured dial)" if limits and args.match_opponent
+                 else "")
               + (f", in the style of {predictor.info.player}" if args.style else "")
               + f"; accepting {', '.join(args.speeds)}. Ctrl+C to stop.")
         if guard is not None:
