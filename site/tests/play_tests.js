@@ -1094,7 +1094,7 @@ test("usage counts: games, results, hints and hand-overs, and nothing personal",
     site.reviewGame({ open: () => {} });
     localStorage.removeItem("human-chess-site.review");
     await site.newGame({ rating: 1500, color: "white", difficulty: "live" });
-    equal(sent, ["game-start/1500/5min", "hint/nudge", "game-end/loss", "play/review-this-game",
+    equal(sent, ["game-start/1500/5min", "hint/nudge", "game-end/loss/1500", "play/review-this-game",
                  "game-start/1500/untimed/live"]);
     assert(sent.every((p) => !/[A-Z]|\s/.test(p)), "short anonymous paths only");
   } finally {

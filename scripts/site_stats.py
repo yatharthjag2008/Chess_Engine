@@ -3,7 +3,9 @@
 The site counts with GoatCounter (site/js/analytics.js). This script adds those counts up for a period:
   - visits: page loads, as GoatCounter counts them (a page reloaded within 8 hours by the same visitor counts once);
   - unique users: browsers that opened the site for the first time ("visitor/new"), counted since 2026-12-11;
-  - games started and finished ("game-start/...", "game-end/win|loss|draw"), by strength and clock.
+  - games started and finished ("game-start/...", "game-end/win|loss|draw[/<strength>]"), by strength and clock;
+  - from 2026-12-19, how players score at each strength (their wins, draws and losses against the bot there): the
+    dial's numbers come from games against Lichess bots, and these are games against people.
 Before 2026-12-11 a game was counted only once per visitor every 8 hours, so older game counts are too low.
 
 Needs a GoatCounter API key in GOATCOUNTER_TOKEN: on goatcounter.com, your user name (top right) -> API ->
@@ -63,9 +65,13 @@ def summarise(hits: list[dict]) -> dict:
             events[hit["path"].strip("/")] += hit["count"]
     started = {path: n for path, n in events.items() if path.startswith("game-start/")}
     finished = Counter()
+    scores: dict[str, Counter] = {}
     for path, n in events.items():
         if path.startswith("game-end/"):
-            finished[path.split("/")[1]] += n
+            parts = path.split("/")                      # game-end/<result>[/<strength>][/<adaptive>]
+            finished[parts[1]] += n
+            if len(parts) > 2 and parts[2].isdigit():
+                scores.setdefault(parts[2], Counter())[parts[1]] += n
     by_strength, by_clock = Counter(), Counter()
     for path, n in started.items():
         parts = path.split("/")                          # game-start/<rating>/<clock>[/from-position][/<adaptive>]
@@ -75,6 +81,7 @@ def summarise(hits: list[dict]) -> dict:
     return {"visits": visits, "unique_users": events[VISITOR_NEW],
             "games_started": sum(started.values()), "games_finished": sum(finished.values()),
             "results": dict(finished), "by_strength": dict(by_strength), "by_clock": dict(by_clock),
+            "players_by_strength": {k: dict(v) for k, v in sorted(scores.items(), key=lambda kv: int(kv[0]))},
             "pages": {hit["path"]: hit["count"] for hit in hits if not hit.get("event")}}
 
 
@@ -91,6 +98,14 @@ def render(stats: dict, start: datetime, end: datetime) -> str:
                                ("Visits by page", stats["pages"], lambda kv: -kv[1])]:
         if counts:
             lines.append(f"{title}: " + ", ".join(f"{k} {v}" for k, v in sorted(counts.items(), key=key)))
+    rows = stats.get("players_by_strength") or {}
+    if rows:
+        lines.append("Players' results by the bot's strength (their score; 50% means the strength matches theirs):")
+        for strength, r in rows.items():
+            games = sum(r.values())
+            score = (r.get("win", 0) + 0.5 * r.get("draw", 0)) / games
+            lines.append(f"  {strength:>5}: {games:>4} games, won {r.get('win', 0)}, drew {r.get('draw', 0)}, "
+                         f"lost {r.get('loss', 0)}: {score:.0%}")
     return "\n".join(lines)
 
 

@@ -637,7 +637,11 @@ function finish(text, winner) {
   if (ui.clock) ui.clock.stop();
   setStatus(text);
   ui.sounds.play(winner === null ? "draw" : winner === ui.human ? "win" : "lose");
-  track(`game-end/${winner === null ? "draw" : winner === ui.human ? "win" : "loss"}`, "Game finished");
+  // Usage count (anonymous): the result and the strength it was played at (how people score at each label: the
+  // dial's numbers come from games against bots), and the adaptive mode; nothing else.
+  const mode = ui.adaptive.mode === "off" ? "" : `/${ui.adaptive.mode}`;
+  track(`game-end/${winner === null ? "draw" : winner === ui.human ? "win" : "loss"}/${ui.rating}${mode}`,
+        "Game finished");
   recordResult(winner);
   const banner = $("result-banner");
   const heading = document.createElement("h2");

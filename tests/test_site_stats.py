@@ -23,6 +23,21 @@ HITS = [
     {"path_id": 8, "path": "game-end/loss", "event": True, "count": 5},
     {"path_id": 9, "path": "hint/nudge", "event": True, "count": 6},
 ]
+NEWER = [
+    {"path_id": 10, "path": "game-end/win/1200", "event": True, "count": 3},
+    {"path_id": 11, "path": "game-end/loss/1200/live", "event": True, "count": 1},
+    {"path_id": 12, "path": "game-end/draw/1800", "event": True, "count": 2},
+    {"path_id": 13, "path": "game-end/loss/1800", "event": True, "count": 2},
+]
+
+
+def test_players_scores_by_strength():
+    stats = site_stats.summarise(HITS + NEWER)
+    assert stats["results"] == {"win": 7, "loss": 8, "draw": 2}, "old and new paths both count"
+    assert stats["players_by_strength"] == {"1200": {"win": 3, "loss": 1}, "1800": {"draw": 2, "loss": 2}}
+    text = site_stats.render(stats, datetime(2026, 12, 1, tzinfo=timezone.utc), datetime(2026, 12, 8, tzinfo=timezone.utc))
+    assert "   1200:    4 games, won 3, drew 0, lost 1: 75%" in text
+    assert "   1800:    4 games, won 0, drew 2, lost 2: 25%" in text
 
 
 def test_summarise_counts_visits_users_and_games():

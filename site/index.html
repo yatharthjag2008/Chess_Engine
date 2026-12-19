@@ -147,14 +147,15 @@
       <section class="panel about">
         <h2>About</h2>
         <p>A neural network (a small ResNet conditioned on rating and clocks) learned from real Lichess games which
-          move a player of a given rating makes. It predicts the human move 41.7% of the time on games it never saw,
+          move a player of a given rating makes. It predicts the human move 51.4% of the time on games it never saw,
           more often than Stockfish's best move (37.6%).</p>
         <p>Adaptive difficulty, hints, rating estimates (the <a href="analyse.html">Analyse</a> page), and game
           review with the coach (the <a href="review.html">Review</a> page, with Stockfish) all run here, as do
           published styles. Training a new style or a ghost of yourself needs PyTorch:
           <a href="https://github.com/yatharthjag2008/Chess_Engine#setup">run the full app</a> on your computer.</p>
         <p><strong>Privacy:</strong> your games, moves and usernames stay in your browser. The site counts visits
-          and which features are used (games started and finished, hints, reviews, estimates) with
+          and which features are used (games started and finished, with the bot's strength and the result; hints,
+          reviews, estimates) with
           <a href="https://www.goatcounter.com">GoatCounter</a>, anonymously and without cookies. To count each
           visitor once, your browser remembers that it has been counted; no identifier is ever sent.</p>
         <p class="hint" id="model-note"></p>
