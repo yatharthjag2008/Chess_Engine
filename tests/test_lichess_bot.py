@@ -238,3 +238,27 @@ def test_run_bot_survives_a_broken_game() -> None:
     logs: list[str] = []
     assert run_bot(LichessClient(TOKEN, session=fake), ScriptedBot, username="humanbot", log=logs.append) == 1
     assert logs == ["game bad: stopped (GET /api/bot/game/stream/bad: HTTP 404 (Not found))"]
+
+
+def test_lichess_people_adds_up_people_and_bots_apart(tmp_path) -> None:
+    import importlib.util
+    from pathlib import Path
+
+    spec = importlib.util.spec_from_file_location(
+        "lichess_people", Path(__file__).resolve().parents[1] / "scripts" / "lichess_people.py")
+    script = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(script)
+    game = lambda title, label, opp, score: {"opponent_title": title, "bot_rating": label, "opponent_rating": opp,  # noqa: E731
+                                             "score": score, "rated": True}
+    records = [game(None, 1200, 1200, 1.0), game(None, 1400, 1400, 1.0), game(None, 1300, 1300, 0.5),
+               game("BOT", 1500, 1500, 0.0), game("BOT", 1500, 1500, None)]
+    rows = script.summary(records, bootstrap=50)
+    assert [r["opponents"] for r in rows] == ["people", "bots"]
+    people, bots = rows
+    assert people["games"] == 3 and people["label_mean"] == 1300 and people["above_labels"] > 0
+    assert bots["games"] == 1 and bots["above_labels"] < 0, "an unfinished game does not count"
+    assert "| people | 3 (3) | 83% | 1300 | 1300 |" in script.render(rows)
+    assert script.render([]) == "No counted games yet."
+    path = tmp_path / "g.jsonl"
+    path.write_text("".join(json.dumps(r) + "\n" for r in records))
+    assert script.main([str(path)]) == 0 and script.main([str(tmp_path / "none.jsonl")]) == 1
