@@ -211,3 +211,21 @@ def test_every_page_counts_visits_and_nothing_else() -> None:
         assert 'data-goatcounter="https://yatharthjaggi.goatcounter.com/count"' in html, page
         assert all(s.startswith("js/") or s == "//gc.zgo.at/count.js" for s in scripts), (page, scripts)
 
+
+
+def test_the_browser_tests_reference_numbers_are_for_the_sites_model() -> None:
+    """site/tests/reference.json (scripts/site_reference.py) holds Python's estimates for the Analyse test's game; they
+    change with the model and its prior, so a stale file would fail the browser test for the wrong reason."""
+    import importlib.util
+    import json
+
+    spec = importlib.util.spec_from_file_location("site_reference", ROOT / "scripts" / "site_reference.py")
+    script = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(script)
+    ref = json.loads((ROOT / "site" / "tests" / "reference.json").read_text(encoding="utf-8"))
+    stale = "stale: run python scripts/site_reference.py"
+    assert ref["model_file"] == script.fingerprint(ROOT / "site" / "model" / "model.bin"), stale
+    assert ref["rating_json"] == script.fingerprint(ROOT / "site" / "data" / "rating.json"), stale
+    game = ref["real_game"]
+    assert game["moves"] == [60, 60] and len(game["alone"]) == len(game["paired"]) == 2
+    assert script.first_game().startswith('[Event "Rated Blitz game"]') and "fixt0001" in script.first_game()

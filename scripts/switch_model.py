@@ -19,7 +19,8 @@ run the same command again to carry on):
    finished game is kept).
 5. The site files, all quick: site/data/dial.json, bot.model in configs/default.yaml (the local app, the Lichess bot
    and the scripts follow it too), site/model/ (scripts/build_site.py --export), site/data/rating.json
-   (scripts/build_rating_prior.py), then the site's tests.
+   (scripts/build_rating_prior.py), the site tests' reference numbers (scripts/site_reference.py), then the site's
+   tests.
 
 Then look at the site (step 5 assembled it in _site/: python -m http.server -d _site 8001, open
 http://localhost:8001) and commit and push: GitHub Pages publishes it. To go back, git restore those files.
@@ -179,7 +180,7 @@ def publish(p: Paths, write: Callable[[str], None], run_tests: bool = True) -> i
     if updated != text:
         DEFAULT_CONFIG.write_text(updated, encoding="utf-8")
     write(f"configs/default.yaml: bot.model is {p.shown}")
-    for script, args in (("build_site.py", ["--export"]), ("build_rating_prior.py", [])):
+    for script, args in (("build_site.py", ["--export"]), ("build_rating_prior.py", []), ("site_reference.py", [])):
         code = run(script, args, write)
         if code:
             return code
