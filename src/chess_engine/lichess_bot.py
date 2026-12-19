@@ -15,6 +15,7 @@ runs in the tests against the real site: the client takes any object with ``get`
 from __future__ import annotations
 
 import json
+import time
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from typing import Any, Protocol
@@ -23,6 +24,14 @@ import chess
 
 USER_AGENT = "human-chess-engine/0.1 (lichess bot)"
 LICHESS = "https://lichess.org"
+
+try:                                       # what a dropped stream raises: requests wraps most of it in OSError
+    from urllib3.exceptions import HTTPError as _Urllib3Error
+except ImportError:                        # pragma: no cover - urllib3 comes with requests
+    _Urllib3Error = OSError
+STREAM_DROPS = (OSError, json.JSONDecodeError, _Urllib3Error)
+MAX_STREAM_DROPS = 5                       # reconnections to one game's stream before giving up
+RECONNECT_DELAY = 1.0                      # seconds before reconnecting (the clock is running)
 
 
 class LichessError(Exception):
@@ -219,7 +228,7 @@ def play_game_record(client: LichessClient, game_id: str, username: str, make_bo
                      settings: GameSettings | None = None, log: Callable[[str], None] = lambda _: None) -> GameRecord:
     """Play one game to its end; returns how it went."""
     settings = settings or GameSettings()
-    events = client.stream_game(game_id)
+    events: Iterator[dict] | None = client.stream_game(game_id)
     full = next(events, None)
     if full is None or full.get("type") != "gameFull":
         raise LichessError(f"game {game_id}: the stream did not start with the game")
@@ -254,11 +263,29 @@ def play_game_record(client: LichessClient, game_id: str, username: str, make_bo
             log(f"game {game_id}: move {choice.move.uci()} refused ({exc})")
         return None
 
+    # Lichess sometimes drops a long stream mid-game ("Response ended prematurely"): open it again, and it starts
+    # with the whole game so far (gameFull), so play goes on from there.
     result = handle(full.get("state", {}))
-    if result is None:
-        for event in events:
-            if event.get("type") == "gameState" and (result := handle(event)) is not None:
-                break
+    drops = 0
+    while result is None:
+        try:
+            if events is None:
+                events = client.stream_game(game_id)
+            event = next(events, None)
+        except STREAM_DROPS as exc:
+            drops += 1
+            if drops > MAX_STREAM_DROPS:
+                raise LichessError(f"game {game_id}: its stream kept dropping ({exc})") from exc
+            log(f"game {game_id}: the connection dropped ({exc}); reconnecting")
+            events = None
+            time.sleep(RECONNECT_DELAY)
+            continue
+        if event is None:
+            break
+        if event.get("type") == "gameFull":
+            result = handle(event.get("state", {}))
+        elif event.get("type") == "gameState":
+            result = handle(event)
     result = result or "aborted"
     log(f"game {game_id}: over ({result})")
     return GameRecord(game_id, "white" if color == chess.WHITE else "black", bot.rating,

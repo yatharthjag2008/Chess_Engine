@@ -126,6 +126,54 @@ def test_play_game_as_black_and_refused_moves() -> None:
     assert play_game(LichessClient(TOKEN, session=ended), "g3", "humanbot", ScriptedBot) == "aborted"
 
 
+class _Dropping(FakeResponse):
+    """A game stream that breaks after ``after`` objects, as a dropped connection does."""
+
+    def __init__(self, lines: list[dict], after: int) -> None:
+        super().__init__(lines=lines)
+        self.after = after
+
+    def iter_lines(self):
+        for i, line in enumerate(super().iter_lines()):
+            if i == 2 * self.after:             # every object comes after a blank keep-alive line
+                raise OSError("Response ended prematurely")
+            yield line
+
+
+class _Reconnecting(FakeLichess):
+    """Answers a path from a list of responses, one per request (the last one again after that)."""
+
+    def __init__(self, path: str, responses: list[FakeResponse]) -> None:
+        super().__init__()
+        self.path, self.responses, self.opened = path, responses, 0
+
+    def get(self, url: str, **kwargs):
+        if self._path(url) != self.path:
+            return super().get(url, **kwargs)
+        self.opened += 1
+        return self.responses[min(self.opened, len(self.responses)) - 1]
+
+
+def test_a_dropped_game_stream_is_opened_again_and_play_goes_on(monkeypatch) -> None:
+    from chess_engine import lichess_bot
+    from chess_engine.lichess_bot import play_game
+
+    monkeypatch.setattr(lichess_bot, "RECONNECT_DELAY", 0)
+    game = _game(True, ["a2a3", "a2a3 e7e5"])
+    # The stream drops after Black's first reply; reopened, it starts with the whole game so far (gameFull).
+    again = dict(game[0], state=dict(game[3]))
+    fake = _Reconnecting("/api/bot/game/stream/g1", [_Dropping(game, after=3), FakeResponse(lines=[again, game[-1]])])
+    logs: list[str] = []
+    assert play_game(LichessClient(TOKEN, session=fake), "g1", "HumanBot", ScriptedBot, log=logs.append) == "mate"
+    assert fake.opened == 2 and any("connection dropped" in line for line in logs)
+    assert [p for p, _ in fake.posts] == ["/api/bot/game/g1/move/a2a3", "/api/bot/game/g1/move/a1a2"], \
+        "the move after the reconnection, once"
+
+    always = _Reconnecting("/api/bot/game/stream/g2", [_Dropping(game, after=1)])
+    with pytest.raises(LichessError, match="kept dropping"):
+        play_game(LichessClient(TOKEN, session=always), "g2", "HumanBot", ScriptedBot)
+
+
 def test_rating_settings() -> None:
     from chess_engine.lichess_bot import GameSettings
 
