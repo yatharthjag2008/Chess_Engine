@@ -1817,3 +1817,20 @@ move in a third of positions), but people of every rating play the same move mos
 rating predicts few more of their moves. That points more to the data than to how the rating is fed in (every
 residual block is already modulated by both ratings and the clocks), though a model built around skill, as Maia-2
 is, might still find more.
+
+### Measuring against people: what is in place (2026-12-19)
+
+Two sources, both waiting for games:
+
+- **The website** counts each finished game's strength with its result (`game-end/<result>/<strength>`, anonymous
+  as before), and `scripts/site_stats.py` shows players' scores per strength. A strength where players score about
+  50% is right for them; but the site does not know their ratings, so this says whether a label is too easy or too
+  hard for the people choosing it, not by exactly how much.
+- **The Lichess BOT account** answers challenges, from people too: `scripts/lichess_bot.py --match-opponent
+  --only-accepted --record reports/lichess/<model>_challenges/games.jsonl` plays at each challenger's rating and
+  writes every game down, and `scripts/lichess_people.py` adds up its performance against people and against bots
+  separately. `--only-accepted` lets it run beside `lichess_strength.py` on the same account.
+
+Lichess hides bot accounts' game histories from the API (404), so how the bots we played do against people could not
+be looked up, and the monthly database (which does have bot games, about 1 in 2,400 blitz games against a person)
+streamed too slowly here (0.3 MB/s) to collect enough.
