@@ -181,3 +181,25 @@ def test_the_script_keeps_the_dial_it_plays_and_never_mixes_two(tmp_path) -> Non
     (old / "games.jsonl").write_text("{}\n")
     with pytest.raises(ValueError, match="no copy of the dial"):
         script.keep_dial(old, dial)
+
+
+def test_a_bot_at_its_daily_limit_is_not_asked_again_until_it_may_play(tmp_path) -> None:
+    from datetime import datetime, timezone
+
+    from chess_engine.eval.lichess_strength import busy_until, load_busy
+
+    message = ("POST /api/challenge/Tired: HTTP 400 (Tired played 100 games against other bots today, please wait "
+               "until 2026-12-19T08:35:38.342Z to challenge them.)")
+    assert busy_until(message) == datetime(2026, 12, 19, 8, 35, 38, 342000, tzinfo=timezone.utc)
+    assert busy_until("HTTP 400 (no such bot)") is None
+    fake = FakeLichess({"/api/bot/online?nb=200": FakeResponse(lines=[_bot("Tired", 1500)])})
+    fake.fail_posts["/api/challenge/Tired"] = FakeResponse(400, {"error": message.split("(", 1)[1].rstrip(")")})
+    clock = datetime(2026, 12, 19, 4, 0, tzinfo=timezone.utc)
+    logs: list[str] = []
+    run_strength_test(LichessClient(TOKEN, session=fake), _Bot, [1500], 1, tmp_path / "g.jsonl", "humanbot",
+                      max_failures=3, log=logs.append, sleep=lambda _: None, now=lambda: clock)
+    asked = [path for path, _ in fake.posts if path == "/api/challenge/Tired"]
+    assert len(asked) == 1, "asked once, then left alone even after the skip list is cleared"
+    assert logs[0] == "Tired has played its bot games for today (free from 08:35 UTC); trying another"
+    assert set(load_busy(tmp_path / "busy.json", clock)) == {"tired"}, "a restarted run remembers"
+    assert load_busy(tmp_path / "busy.json", datetime(2026, 12, 19, 9, 0, tzinfo=timezone.utc)) == {}

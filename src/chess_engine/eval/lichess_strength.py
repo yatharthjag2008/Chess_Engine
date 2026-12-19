@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import json
 import random
+import re
 import time
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
@@ -31,6 +32,37 @@ from chess_engine.lichess_bot import GameSettings, LichessClient, LichessError, 
 
 #: Challenge answers that mean "not this bot, try another".
 REFUSED = ("declined", "canceled", "offline")
+#: Lichess's answer for a bot that has played its 100 games against bots today, with the time it may play again.
+BUSY_UNTIL = re.compile(r"please wait until (\S+?) to challenge")
+
+
+def busy_until(message: str) -> datetime | None:
+    """When a bot refused for its daily limit of bot games may be challenged again (None: another refusal)."""
+    match = BUSY_UNTIL.search(message)
+    if not match:
+        return None
+    try:
+        when = datetime.fromisoformat(match.group(1).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return when if when.tzinfo else when.replace(tzinfo=timezone.utc)
+
+
+def load_busy(path: Path, now: datetime) -> dict[str, datetime]:
+    """Bots still at their daily limit (busy.json next to the games), so a restarted run does not ask them again."""
+    if not path.is_file():
+        return {}
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        busy = {name: datetime.fromisoformat(when) for name, when in raw.items()}
+    except (ValueError, AttributeError):
+        return {}
+    return {name: when for name, when in busy.items() if when > now}
+
+
+def save_busy(path: Path, busy: Mapping[str, datetime]) -> None:
+    path.write_text(json.dumps({k: v.isoformat() for k, v in sorted(busy.items())}, indent=1) + "\n",
+                    encoding="utf-8")
 
 
 @dataclass(frozen=True)
@@ -87,13 +119,15 @@ def run_strength_test(client: LichessClient, make_bot: Callable[[int], Any], lab
                       window: int = 150, min_games: int = 500, wait: float = 60.0, pause: float = 10.0,
                       max_failures: int = 40, log: Callable[[str], None] = print,
                       sleep: Callable[[float], None] = time.sleep, rng: random.Random | None = None,
-                      limited_wait: float = 600.0, max_limited: float = 16 * 3600.0) -> int:
+                      limited_wait: float = 600.0, max_limited: float = 16 * 3600.0,
+                      now: Callable[[], datetime] = lambda: datetime.now(timezone.utc)) -> int:
     """Challenge bots and play until every label has ``games`` counted games (or too many challenges in a row
     fail); returns the number of games played in this run. Games already in ``out`` count.
 
     When Lichess limits challenges (HTTP 429: after about 200 challenges in a day, accepted or not), it waits
     ``limited_wait`` seconds between tries, which do not count as failures, and stops after ``max_limited`` seconds
-    of waiting in a row."""
+    of waiting in a row. Every challenge counts towards that limit, so a bot that has played its 100 bot games today
+    is not asked again until the time Lichess gives (kept in busy.json next to the games, for a restarted run)."""
     rng = rng or random.Random()
     speed = "blitz" if limit + 40 * increment < 480 else "rapid"
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -101,13 +135,18 @@ def run_strength_test(client: LichessClient, make_bot: Callable[[int], Any], lab
     done = Counter(int(r["label"]) for r in counted(records))
     played = Counter(str(r["opponent"]).lower() for r in records)
     skip: set[str] = set()
+    busy_path = out.parent / "busy.json"
+    busy = load_busy(busy_path, now())
     failures = played_now = 0
     limited = 0.0                                   # seconds waited in a row for Lichess's challenge limit
     while (label := next_label(labels, done, games)) is not None:
         if failures >= max_failures:
             log(f"stopping: {failures} challenges in a row were not accepted")
             break
-        opponent = pick_opponent(client.online_bots(), label, speed, played, skip, username, window, min_games, rng)
+        moment = now()
+        resting = {name for name, when in busy.items() if when > moment}
+        opponent = pick_opponent(client.online_bots(), label, speed, played, skip | resting, username, window,
+                                 min_games, rng)
         if opponent is None:
             log("no bot to challenge right now; waiting a minute")
             failures += 1
@@ -128,8 +167,15 @@ def run_strength_test(client: LichessClient, make_bot: Callable[[int], Any], lab
                 sleep(limited_wait)
             else:
                 failures += 1
-                log(f"could not challenge {opponent.name} ({exc})")
                 skip.add(opponent.name.lower())
+                when = busy_until(str(exc))
+                if when is not None:
+                    busy[opponent.name.lower()] = when
+                    save_busy(busy_path, busy)
+                    log(f"{opponent.name} has played its bot games for today (free from "
+                        f"{when.strftime('%H:%M')} UTC); trying another")
+                else:
+                    log(f"could not challenge {opponent.name} ({exc})")
             continue
         if limited:
             log(f"Lichess takes challenges again (after {limited / 60:.0f} minutes)")
