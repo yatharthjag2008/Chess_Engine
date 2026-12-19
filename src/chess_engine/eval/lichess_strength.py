@@ -86,9 +86,14 @@ def run_strength_test(client: LichessClient, make_bot: Callable[[int], Any], lab
                       out: Path, username: str, limit: int = 180, increment: int = 2, rated: bool = True,
                       window: int = 150, min_games: int = 500, wait: float = 60.0, pause: float = 10.0,
                       max_failures: int = 40, log: Callable[[str], None] = print,
-                      sleep: Callable[[float], None] = time.sleep, rng: random.Random | None = None) -> int:
+                      sleep: Callable[[float], None] = time.sleep, rng: random.Random | None = None,
+                      limited_wait: float = 600.0, max_limited: float = 16 * 3600.0) -> int:
     """Challenge bots and play until every label has ``games`` counted games (or too many challenges in a row
-    fail); returns the number of games played in this run. Games already in ``out`` count."""
+    fail); returns the number of games played in this run. Games already in ``out`` count.
+
+    When Lichess limits challenges (HTTP 429: after about 200 challenges in a day, accepted or not), it waits
+    ``limited_wait`` seconds between tries, which do not count as failures, and stops after ``max_limited`` seconds
+    of waiting in a row."""
     rng = rng or random.Random()
     speed = "blitz" if limit + 40 * increment < 480 else "rapid"
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -97,6 +102,7 @@ def run_strength_test(client: LichessClient, make_bot: Callable[[int], Any], lab
     played = Counter(str(r["opponent"]).lower() for r in records)
     skip: set[str] = set()
     failures = played_now = 0
+    limited = 0.0                                   # seconds waited in a row for Lichess's challenge limit
     while (label := next_label(labels, done, games)) is not None:
         if failures >= max_failures:
             log(f"stopping: {failures} challenges in a row were not accepted")
@@ -111,14 +117,23 @@ def run_strength_test(client: LichessClient, make_bot: Callable[[int], Any], lab
         try:
             challenge = client.challenge(opponent.name, limit, increment, rated)
         except LichessError as exc:
-            failures += 1
             if exc.status == 429:
-                log("Lichess asks to slow down; waiting a minute")
-                sleep(60)
+                if limited >= max_limited:
+                    log(f"stopping: Lichess has limited challenges for {limited / 3600:.1f} hours")
+                    break
+                if not limited:
+                    log(f"Lichess limits challenges for now (it allows about 200 a day); trying again every "
+                        f"{limited_wait / 60:g} minutes")
+                limited += limited_wait
+                sleep(limited_wait)
             else:
+                failures += 1
                 log(f"could not challenge {opponent.name} ({exc})")
                 skip.add(opponent.name.lower())
             continue
+        if limited:
+            log(f"Lichess takes challenges again (after {limited / 60:.0f} minutes)")
+            limited = 0.0
         status, waited = "created", 0.0
         while status == "created" and waited < wait:
             sleep(2)

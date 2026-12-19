@@ -1,5 +1,6 @@
-// The honest rating dial (data/dial.json, from scripts/build_dial.py and chess_engine/eval/dial.py): a label is the
-// bot's measured strength, anchored at 1500, and the bot plays at the model input that has that strength.
+// The honest rating dial (data/dial.json, from scripts/calibrate_dial.py and chess_engine/eval/dial.py): a label is the
+// bot's measured strength, and the bot plays at the model input that has that strength. A dial with a `scale` (kind
+// "lichess") has labels on Lichess's scale, from rated games on Lichess; one without is anchored at 1500.
 //
 //   const dial = makeDial(await loadDial("data/"));
 //   dial.min, dial.max                  // the strengths the bot can actually play (e.g. 1100-1750)
@@ -42,6 +43,7 @@ export function makeDial(data) {
     calibrated: true, ladder, guarded: data.kind === "guarded", min: data.min, max: data.max, step: data.step || 50,
     strength: data.kind === "guarded" && data.points.every((p) => typeof p.path === "number"),
     anchor: data.anchor ?? 1500,
+    scale: data.scale ?? null,   // { kind: "lichess", intercept, slope, games, runs } or null (anchored at 1500)
     points: data.points,
     /** A ladder's settings for strength `label`: { input, temperature, minProb } (null for a plain dial). */
     settingsFor(label) {

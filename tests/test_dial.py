@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from chess_engine.eval.dial import calibrate, isotonic
+from chess_engine.eval.dial import calibrate, fit_line, isotonic
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -78,24 +78,22 @@ def test_the_anchor_keeps_its_label_on_a_plateau() -> None:
 
 
 def test_the_committed_dial_is_calibrated_to_game_strength() -> None:
-    """site/data/dial.json comes from scripts/calibrate_dial.py: labels are measured strength, anchored at 1500, and
-    each label plays with the settings of its position on the strength path."""
-    import importlib.util
-
-    from chess_engine.eval.dial import calibrate
-
+    """site/data/dial.json comes from scripts/calibrate_dial.py: labels are measured strength (on Lichess's scale where
+    the model was tested on Lichess, else anchored at 1500), and each label plays with the settings of its position on
+    the strength path."""
     dial = json.loads((ROOT / "site" / "data" / "dial.json").read_text(encoding="utf-8"))
-    assert dial["kind"] == "guarded" and dial["anchor"] == 1500
+    assert dial["kind"] == "guarded"
     assert 800 <= dial["min"] < 1500 < dial["max"] <= 2400
     points = dial["points"]
     labels, paths = [p["label"] for p in points], [p["path"] for p in points]
     assert labels == sorted(labels) and paths == sorted(paths)
-    assert next(p for p in points if p["label"] == 1500)["input"] == 1500
+    if dial.get("scale"):
+        assert dial["anchor"] is None and dial["scale"]["kind"] == "lichess" and dial["scale"]["slope"] > 0
+    else:
+        assert dial["anchor"] == 1500 and next(p for p in points if p["label"] == 1500)["input"] == 1500
     assert points[0]["keep_blunder"] == 1 and points[-1]["keep_blunder"] == 0
 
-    spec = importlib.util.spec_from_file_location("calibrate_dial", ROOT / "scripts" / "calibrate_dial.py")
-    script = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(script)
+    script = _script()
     from chess_engine.config import load_config
     from chess_engine.eval.evaluate import model_name
 
@@ -103,7 +101,9 @@ def test_the_committed_dial_is_calibrated_to_game_strength() -> None:
     fitted = json.loads((ROOT / "reports" / "accuracy" / model.parent.name / "fitted_dial.json").read_text(encoding="utf-8"))
     results = json.loads((ROOT / "reports" / "elo" / f"{model_name(model)}_calibration" / "results.json")
                          .read_text(encoding="utf-8"))
-    assert script.calibrated_dial(calibrate(results["bots"], anchor=1500), script.build_path(fitted)) == dial,         "rebuilt from the logged measurements, the dial is the same"
+    runs = script.default_lichess_runs(model_name(model))
+    assert bool(runs) == bool(dial.get("scale")), "a Lichess run puts the dial on Lichess's scale"
+    assert script.build_dial(results["bots"], fitted, runs)[2] == dial,         "rebuilt from the logged measurements, the dial is the same"
 
 
 def test_a_ladder_sets_carefulness_with_strength_on_the_plain_dials_scale() -> None:
@@ -125,3 +125,60 @@ def test_a_ladder_sets_carefulness_with_strength_on_the_plain_dials_scale() -> N
     with pytest.raises(ValueError, match="do not match"):
         calibrate(bots, ladder=ladder[:3], anchor_strength=700)
 
+
+
+def test_a_straight_line_puts_the_dial_on_lichess_scale() -> None:
+    """fit_line weighs each point by its precision; rescaled keeps the settings and their order, new labels only."""
+    intercept, slope = fit_line([1000, 1500, 2000], [900, 1250, 1600], [50, 50, 50])
+    assert abs(slope - 0.7) < 1e-9 and abs(intercept - 200) < 1e-6
+    _, tilted = fit_line([1000, 1500, 2000], [900, 1250, 2600], [50, 50, 5000])
+    assert abs(tilted - 0.7) < 0.01, "an imprecise point hardly moves the line"
+    with pytest.raises(ValueError, match="two different"):
+        fit_line([1000, 1000], [900, 950], [50, 50])
+    c = calibrate(_bots([300, 300, 600, 900, 900, 1000]))
+    r = c.rescaled(100, 0.5)
+    assert [p.input for p in r.points] == [p.input for p in c.points]
+    assert [p.label for p in r.points] == [100 + 0.5 * p.fitted for p in c.points]
+    assert r.input_for(r.label_for(1500)) == 1500 and r.input_for(r.label_for(2000)) == 1700, "lowest on a plateau"
+    assert r.strength_at(1250) == c.strength_at(1250) == 450, "halfway between 1100 (300) and 1400 (600)"
+    with pytest.raises(ValueError, match="positive slope"):
+        c.rescaled(100, 0)
+
+
+def _script():
+    spec = importlib.util.spec_from_file_location("calibrate_dial", ROOT / "scripts" / "calibrate_dial.py")
+    script = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(script)
+    return script
+
+
+def test_lichess_runs_relabel_the_dial(tmp_path: Path) -> None:
+    """Each tested label is located on the path by the dial it played, and the line through the Lichess performances
+    gives every label: the settings stay, the numbers become Lichess ratings."""
+    script = _script()
+    model = ROOT / "reports" / "elo" / "colab_128x10_500k_best_model_calibration"
+    bots = json.loads((model / "results.json").read_text(encoding="utf-8"))["bots"]
+    fitted = json.loads((ROOT / "reports" / "accuracy" / "colab_128x10_500k" / "fitted_dial.json")
+                        .read_text(encoding="utf-8"))
+    anchored = script.build_dial(bots, fitted)[2]
+    run = tmp_path / "run"
+    run.mkdir()
+    (run / "dial.json").write_text(json.dumps(anchored), encoding="utf-8")
+    perf = {1000: 800, 1500: 1100, 2000: 1450}      # all lower than the labels said
+    rows = [{"label": k, "games": 20, "score": 0.1, "performance": v, "low": v - 100, "high": v + 100}
+            for k, v in perf.items()]
+    (run / "results.json").write_text(json.dumps({"labels": rows}), encoding="utf-8")
+    calibration, _, dial, points = script.build_dial(bots, fitted, [run])
+    assert [p["label"] for p in points] == [1000, 1500, 2000]
+    assert [p["path"] for p in points] == [next(q["path"] for q in anchored["points"] if q["label"] == k) for k in perf]
+    assert dial["anchor"] is None and dial["scale"]["kind"] == "lichess" and dial["scale"]["games"] == 60
+    for p in points:
+        assert abs(calibration.label_for(p["path"]) - perf[p["label"]]) < 40, "the line passes near each test"
+    assert dial["max"] < anchored["max"] and dial["min"] >= 800
+    settings = {round(q["path"]): q for q in anchored["points"]}
+    for q in dial["points"]:
+        if q["path"] in settings:
+            assert {k: q[k] for k in script.KEYS} == {k: settings[q["path"]][k] for k in script.KEYS}
+    (run / "dial.json").write_text(json.dumps({"points": [{"label": 1000, "input": 900}]}), encoding="utf-8")
+    with pytest.raises(ValueError, match="strength path"):
+        script.build_dial(bots, fitted, [run])

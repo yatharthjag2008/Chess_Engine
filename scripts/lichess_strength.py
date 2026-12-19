@@ -45,6 +45,24 @@ def clock(text: str) -> tuple[int, int]:
         raise argparse.ArgumentTypeError(f"a clock is minutes+increment, like 3+2, not {text!r}") from None
 
 
+def keep_dial(out: Path, dial: Path) -> None:
+    """Keep a copy of the dial the games are played with in ``out`` (dial.json): scripts/calibrate_dial.py needs it to
+    know where on the strength path each label played. A folder whose games were played with another dial is
+    refused, so two dials' games never mix."""
+    copy = out / "dial.json"
+    current = dial.read_text(encoding="utf-8")
+    if copy.is_file():
+        if json.loads(copy.read_text(encoding="utf-8")) != json.loads(current):
+            raise ValueError(f"{out} holds games played with another dial ({copy}); give a new --out, such as "
+                             f"{out.name}_2")
+        return
+    if (out / "games.jsonl").is_file():
+        raise ValueError(f"{out} has games but no copy of the dial they were played with; put it in {copy} "
+                         "(git show <commit>:site/data/dial.json) or give a new --out")
+    out.mkdir(parents=True, exist_ok=True)
+    copy.write_text(current, encoding="utf-8")
+
+
 def write_report(out: Path, setup: dict, write: Callable[[str], None]) -> dict:
     analysis = analyze(load_records(out / "games.jsonl"))
     (out / "results.json").write_text(json.dumps(json_safe({"setup": setup, **analysis}), indent=2) + "\n",
@@ -89,6 +107,7 @@ def main(argv: list[str] | None = None, write: Callable[[str], None] = print, se
             return 1
         for label in args.labels:
             check_rating(label)
+        keep_dial(out, Path(cfg.bot.guard_dial))
         predictor = load_model(model_path).predictor()
         client = LichessClient(token, session=session)
         account = client.account()

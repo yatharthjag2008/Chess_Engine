@@ -114,9 +114,13 @@ function renderDialNote() {
       : s.path <= 2300
         ? "and a quick Stockfish check keeps its inaccuracies, mistakes and blunders about as frequent as theirs"
         : `with a stricter Stockfish check than real ${imitates} players get (fewer mistakes, to play this strong)`;
-    note.textContent = `Measured in games: 100 points on this dial are 100 Elo of strength (bot games against `
-      + `Stockfish), anchored at 1500, and ${ui.dial.min}-${ui.dial.max} is the range the bot really plays. At `
-      + `${label} it imitates players rated about ${imitates}, ${how}.`;
+    const measured = ui.dial.scale && ui.dial.scale.kind === "lichess"
+      ? `Measured on Lichess: each number is the Lichess rating the bot plays at (${ui.dial.scale.games} rated blitz `
+        + `games against Lichess bots, with games against Stockfish in between), and ${ui.dial.min}-${ui.dial.max} is `
+        + `the range it really plays.`
+      : `Measured in games: 100 points on this dial are 100 Elo of strength (bot games against Stockfish), anchored `
+        + `at 1500, and ${ui.dial.min}-${ui.dial.max} is the range the bot really plays.`;
+    note.textContent = `${measured} At ${label} it imitates players rated about ${imitates}, ${how}.`;
     return;
   }
   if (ui.dial.guarded) {

@@ -9,10 +9,10 @@ clocks (1, 3, 5 or 10 minutes; the bot thinks like a human and feels time pressu
 sound effects (on/off and volume), captured pieces and the material lead, arrows and circles (right-click), the opening's name,
 stepping back through the game (arrow keys), games that survive a reload, take back, resign and PGN download,
 and **adaptive difficulty** (the bot follows your level between games, or adjusts live within a game). An
-**strength dial measured in games** (800-2350: 100 points on it are 100 Elo of measured strength, anchored at 1500;
-in the middle the bot imitates players of about that rating while a quick Stockfish check keeps its mistakes and
-blunders about as frequent as theirs, and at the ends looser or stricter play reaches the strengths imitation alone
-does not), an **Analyse** page estimates a player's rating from pasted games, from a player's recent Lichess or Chess.com games,
+**strength dial measured in games** (800-2000 on Lichess's scale: each number is the Lichess rating the bot played
+at in rated games against Lichess bots, with games against Stockfish in between; in the middle the bot imitates
+real players while a quick Stockfish check keeps its mistakes and blunders about as frequent as theirs, and at the
+ends looser or stricter play reaches the strengths imitation alone does not), an **Analyse** page estimates a player's rating from pasted games, from a player's recent Lichess or Chess.com games,
 or from the game you just played, and a **Review** page judges every move with Stockfish running in the browser
 (accuracy, inaccuracies, mistakes, blunders, key moments and an eval graph) with a **coach** that compares your
 moves with your level and the next and explains your mistakes: free and unlimited, and your games never leave
@@ -59,20 +59,22 @@ estimation, free game review, and a "your level vs. next level" coach.
 
 ## Results at a glance
 
-Measured on the laptop model (64 channels × 6 residual blocks, about 2 hours of CPU training on 2.56M positions
-from one month of Lichess blitz). Each row links to the full report or to the step in PROGRESS.md.
+The site, the local app and the Lichess bot run the Colab model (128 channels × 10 residual blocks, trained on a
+free Colab GPU on 31.5M positions from 500,000 Lichess blitz games). Rows marked *laptop model* were measured on the
+first model (64 × 6, 2.56M positions, about 2 hours on a CPU). Each row links to the full report or to the step in
+PROGRESS.md.
 
 | Question | Result |
 |---|---|
-| Does it predict the human move? | **41.7%** top-1 / 79.6% top-5 on 172k held-out positions; Stockfish's best move 37.6%, the most common move 12.6%, random 6.3% ([report](reports/eval/laptop_64x6_best_model/report.md)) |
-| Is it better than Stockfish at imitating people? | yes below 2000: +9 to +10 points at 800-1199, a tie around 2000 |
-| Does the rating dial change its strength? | yes, in steps: rank correlation 0.94, but 800 ≈ 1100 and 2000 ≈ 1700 ([report](reports/elo/laptop_64x6_best_model/report.md)) |
-| Is the dial's strength right? | measured: 16 settings along a strength path played Stockfish and each other (1,840 games), and the website's labels are spaced by those measurements ([calibration](reports/elo/laptop_64x6_best_model_calibration/calibration.md)); a fresh check of labels 1500/1800/2000/2200 (460 games) measured 98 Elo per 100 dial points, three labels within 26 Elo of their promise and 2000 about 83 weak ([check](reports/elo/laptop_64x6_best_model_dial_check2/report.md)); on Lichess's scale it is not measured yet (`scripts/lichess_strength.py` does it, with a BOT account) |
-| Does the bot err as often as players of its rating? | not by itself: imitating 2200+ players it blundered 9.4 times per 100 moves, they 1.4; with the website's blunder guard (fitted per rating) 1.1, and on unseen games 87.7% accuracy against the players' 87.8% ([report](reports/accuracy/laptop_64x6/report.md)) |
-| Can it estimate a rating from one game? | from the moves alone, weakly: 253 Elo average error, pulled towards the middle ([report](reports/rating/laptop_64x6_best_model/report.md)); with the opponent's rating as well, 60 Elo, but that is the opponent's rating doing the work (guessing it alone: 61) |
-| Do hints adapt to how hard a move is? | yes: moves the player found had a median 54% find rate at their rating, missed ones 6.5% (step 17) |
-| Does adaptive difficulty find a balance? | yes, in the model's own units: a bot fixed at 1000 balances the adaptive bot at 1400-1450 (step 18) |
-| Do styles imitate a player better? | a little, even from 25 games: held-out loss lower for 8 of 10 real players, top-1 +1.8 points (step 19) |
+| Does it predict the human move? | **51.4%** top-1 / 88.9% top-5 on 172k held-out positions, against 41.7% / 79.6% for the laptop model, better at every rating band ([comparison](reports/compare/laptop_64x6_best_model_vs_colab_128x10_500k_best_model/report.md)); *laptop model:* Stockfish's best move 37.6%, the most common move 12.6%, random 6.3% ([report](reports/eval/laptop_64x6_best_model/report.md)) |
+| Is it better than Stockfish at imitating people? | *laptop model:* yes below 2000: +9 to +10 points at 800-1199, a tie around 2000 |
+| Does the rating dial change its strength? | *laptop model:* yes, in steps: rank correlation 0.94, but 800 ≈ 1100 and 2000 ≈ 1700 ([report](reports/elo/laptop_64x6_best_model/report.md)) |
+| Is the dial's strength right? | it was not: 54 rated games on Lichess against bots rated near each label put the old labels 1000/1500/2000/2400 at 774/1100/1454/1776 ([report](reports/lichess/colab_128x10_500k_best_model_strength/report.md)). The dial is now on Lichess's scale: a straight line from the strength measured against Stockfish (1,180 games) to those performances fits all four within 20 Elo, and gives every label ([calibration](reports/elo/colab_128x10_500k_best_model_calibration/calibration.md)); 800-2000. These are Lichess *bot* ratings, and 1800-2000 lie past the strongest tested label |
+| Does the bot err as often as players of its rating? | *laptop model:* not by itself: imitating 2200+ players it blundered 9.4 times per 100 moves, they 1.4; with the website's blunder guard (fitted per rating) 1.1, and on unseen games 87.7% accuracy against the players' 87.8% ([report](reports/accuracy/laptop_64x6/report.md)) |
+| Can it estimate a rating from one game? | from the moves alone, weakly: 205 Elo average error (the laptop model 253), pulled towards the middle ([report](reports/rating/colab_128x10_500k_best_model/report.md)); with the opponent's rating as well, 60 Elo, but that is the opponent's rating doing the work (guessing it alone: 61) |
+| Do hints adapt to how hard a move is? | *laptop model:* yes: moves the player found had a median 54% find rate at their rating, missed ones 6.5% (step 17) |
+| Does adaptive difficulty find a balance? | *laptop model:* yes, in the model's own units: a bot fixed at 1000 balances the adaptive bot at 1400-1450 (step 18) |
+| Do styles imitate a player better? | *laptop model:* a little, even from 25 games: held-out loss lower for 8 of 10 real players, top-1 +1.8 points (step 19) |
 
 **The main limitation is the model's sense of rating.** It plays and predicts like a human, but it plays nearly
 the same way at every rating, so the dial changes style more than strength, estimates are pulled to the middle

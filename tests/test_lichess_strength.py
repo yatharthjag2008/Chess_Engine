@@ -144,3 +144,40 @@ def test_script_report_only_and_token(tmp_path, monkeypatch, capsys) -> None:
     assert script.main(["--out", str(out)]) == 1
     assert "LICHESS_BOT_TOKEN" in capsys.readouterr().err
     assert script.clock("5+3") == (300, 3)
+
+
+def test_a_challenge_limit_is_waited_out_without_counting_as_failures(tmp_path) -> None:
+    fake = FakeLichess({"/api/bot/online?nb=200": FakeResponse(lines=[_bot("Busy", 1500)])})
+    fake.fail_posts["/api/challenge/Busy"] = FakeResponse(429, {"error": "Too many requests"})
+    logs: list[str] = []
+    waits: list[float] = []
+    assert run_strength_test(LichessClient(TOKEN, session=fake), _Bot, [1500], 1, tmp_path / "g.jsonl", "humanbot",
+                             max_failures=2, log=logs.append, sleep=waits.append, limited_wait=600,
+                             max_limited=3000) == 0
+    assert waits == [600] * 5, "five tries ten minutes apart, none counted as a refused challenge"
+    assert logs[0].startswith("Lichess limits challenges for now") and len(logs) == 2
+    assert logs[-1] == "stopping: Lichess has limited challenges for 0.8 hours"
+
+
+def test_the_script_keeps_the_dial_it_plays_and_never_mixes_two(tmp_path) -> None:
+    import importlib.util
+    from pathlib import Path
+
+    spec = importlib.util.spec_from_file_location(
+        "lichess_strength_script", Path(__file__).resolve().parents[1] / "scripts" / "lichess_strength.py")
+    script = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(script)
+    dial = tmp_path / "dial.json"
+    dial.write_text(json.dumps({"kind": "guarded", "points": [{"label": 1000, "path": 500}]}))
+    out = tmp_path / "run"
+    script.keep_dial(out, dial)
+    assert json.loads((out / "dial.json").read_text()) == json.loads(dial.read_text())
+    script.keep_dial(out, dial)                     # the same dial: carry on
+    dial.write_text(json.dumps({"kind": "guarded", "points": [{"label": 1000, "path": 700}]}))
+    with pytest.raises(ValueError, match="another dial"):
+        script.keep_dial(out, dial)
+    old = tmp_path / "old"
+    old.mkdir()
+    (old / "games.jsonl").write_text("{}\n")
+    with pytest.raises(ValueError, match="no copy of the dial"):
+        script.keep_dial(old, dial)

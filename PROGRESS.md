@@ -1686,3 +1686,86 @@ Each step is skipped once its result exists and is newer than what it used, so t
 can be stopped and continued; `--plan` lists the steps and which are done. Run on the current model, steps 1-4 were
 already done and step 5 rewrote the site files to the same bytes. The site's dial test now rebuilds the dial from
 the reports of whichever model `bot.model` names.
+
+## The Colab model on the site, and the dial measured on Lichess (2026-12-18 to 12-19)
+
+### Training finished: `colab_128x10_500k`
+
+500,000 games (31.5M positions), two passes, 61,638 steps at batch 1024 in float16 on a free T4. The first tries
+kept restarting at step 0: Google Drive was 99% full, and a checkpoint deleted through Colab's Drive mount goes
+to Drive's bin, which still counts against the 15 GB, so new checkpoints were silently dropped. The notebook now
+checkpoints every 5,000 steps (about 10 minutes) instead of every 1,000, refuses to train with under 0.8 GB free on
+Drive, warns while training when it falls under 0.15 GB, and says loudly when it sets aside a run folder that has
+no checkpoints.
+
+### Better than the laptop model, at every rating
+
+On the same 172,086 test positions (`scripts/compare_models.py`; none of their games was in either model's
+training or validation games):
+
+| | laptop_64x6 | colab_128x10_500k |
+|---|---:|---:|
+| parameters | 633,052 | 3,578,012 |
+| top-1 / top-3 / top-5 | 41.7% / 68.6% / 79.6% | **51.4%** / 79.4% / 88.9% |
+| perplexity | 6.83 | 4.50 |
+| rating sense (top-1 gain from the real rating) | +0.0 pts | +0.4 pts (+0.1 to +0.7) |
+| rating estimate from one game (average error) | 253 Elo | 205 Elo |
+
+The gain is +9.7 points (+9.5 to +10.0) overall and grows with rating: +7.2 at 800-999, +12.2 at 2200+
+([report](reports/compare/laptop_64x6_best_model_vs_colab_128x10_500k_best_model/report.md)).
+`scripts/switch_model.py` then refitted the guard, the rating estimate and the dial (1,180 games against Stockfish,
+overnight) and moved the site, the local app and the Lichess bot to it. Three site tests failed afterwards and were
+fixed: the dial's 1500 label had landed on input 1200 (1200 and 1500 measured alike, and 1500.0000000000002 is not
+1500; `input_for` now compares with a tolerance and keeps the anchor on a plateau), and two tests held numbers
+specific to the laptop model.
+
+### The dial on Lichess: 230-620 too high
+
+`scripts/lichess_strength.py` played rated 3+2 games from the BOT account against established Lichess bots rated
+within 150 of each label. 54 games were played before Lichess's challenge limit stopped the run (about 200 challenges
+a day, counting the declined ones and the many refused because the other bot had played its 100 bot games that day):
+
+| dial label | games | +/=/- | avg. opponent | Lichess performance (95%) |
+|---:|---:|---:|---:|---:|
+| 1000 | 14 | 0/1/13 | 1238 | 774 (631 to 909) |
+| 1500 | 14 | 1/0/13 | 1493 | 1100 (860 to 1295) |
+| 2000 | 13 | 0/1/12 | 1914 | 1454 (1306 to 1600) |
+| 2400 | 13 | 0/0/13 | 2527 | 1776 (1648 to 1951) |
+
+Nothing was broken: the games ran 23-152 plies with ordinary openings and ended in 52 mates, a stalemate and a draw.
+The labels were simply too high, and more so at the top: performance rose 71 Elo per 100 dial points
+([report](reports/lichess/colab_128x10_500k_best_model_strength/report.md)). A game stream that dropped mid-game
+had also ended the first attempt; the bot now reconnects (Lichess resends the whole game when a stream is reopened).
+
+**Relabelled on Lichess's scale.** Each tested label played at a known position on the strength path, and that
+position has a measured strength on Stockfish's scale. The four Lichess performances lie close to a straight line
+in it: **label = 235 + 0.709 x strength**, each performance within 20 Elo of the line. `calibrate_dial.py` now fits
+that line (weighted by each performance's interval) whenever the model has Lichess runs
+(`reports/lichess/<model>_strength*`, each with a copy of the dial it played) and writes every label as the Lichess
+rating its setting plays at. The anchor at 1500 is gone; the settings are unchanged, only their numbers:
+
+| setting (path position) | label before | label now |
+|---:|---:|---:|
+| 510 (loose, imitating 900 players) | 1000 | 764 |
+| 1500 (imitating 1500 players) | 1500 | 1119 |
+| 2327 (imitating 2300 players, guarded) | 2000 | 1474 |
+| 2613 (strict) | 2400 | 1758 |
+| 2878 (strictest, keeps no errors) | not offered | 2000 |
+
+The website's dial runs **800-2000** (it was 1000-2400). The strongest settings were measured against Stockfish
+but never offered, because the labels stopped at 2400; on Lichess's scale they reach about 2000.
+
+What this does and does not settle:
+
+- These are Lichess **bot** ratings. Bots mostly play each other, so their pool can drift from the human one, and the
+  numbers suggest it does: the settings that make mistakes as often as real 900-2300 players now carry the labels
+  1040-1450, a much narrower range. Labels between about 1100 and 1450 imitate real players; below, the bot picks
+  more loosely, and above, a stricter Stockfish check removes mistakes.
+- At scores near 0% a performance leans on the one virtual draw added to each label, and labels 1800-2000 lie past
+  the strongest tested one (1758) on the straight line. A second run with the new labels plays opponents near the
+  new numbers, where scores near 50% give much tighter performances:
+  `python scripts/lichess_strength.py --labels 900 1200 1500 1800 --out reports/lichess/colab_128x10_500k_best_model_strength_2`,
+  then `python scripts/calibrate_dial.py --analyze-only` fits both runs.
+- The strength test now keeps the dial it played (`dial.json` in its folder) and refuses a folder whose games were
+  played with another dial. When Lichess limits challenges it tries again every 10 minutes for up to 16 hours,
+  instead of stopping after 40 minutes.

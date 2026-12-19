@@ -20,6 +20,13 @@ makes every rating play alike, so the dial also sets carefulness: each measured 
 input, temperature and minimum interpolated between the steps around it (:meth:`DialCalibration.settings_for`).
 The labels keep the scale of the plain dial: ``anchor_strength`` is what the input 1500 measured with temperature 1
 (the plain dial's anchor), taken from that run.
+
+**On Lichess's scale.** The anchor is an assumption; games on Lichess measure it. Rated games at a few labels
+(``chess_engine.eval.lichess_strength``) give each a Lichess performance, and a weighted straight line from the
+measured (Stockfish) strength to that performance (:func:`fit_line`) puts every setting on Lichess's scale
+(:meth:`DialCalibration.rescaled`): a label is then the Lichess rating the setting plays at, not 1500 plus a
+difference. A straight line keeps the order of the settings, and it needs only two numbers from a few noisy
+performances.
 """
 
 from __future__ import annotations
@@ -119,6 +126,20 @@ class DialCalibration:
         min_prob = mix(a.min_prob, b.min_prob) if a.min_prob is not None else None
         return {"input": int(round(mix(a.input, b.input))), "temperature": temperature, "min_prob": min_prob}
 
+    def rescaled(self, intercept: float, slope: float) -> DialCalibration:
+        """The same settings with labels on another scale: ``intercept + slope * strength`` (strength after the
+        smoothing), such as a fit to Lichess performances (:func:`fit_line`). The slope must be positive, so the order
+        is kept."""
+        if not slope > 0:
+            raise ValueError(f"a rescaled dial needs a positive slope (got {slope})")
+        points = [DialPoint(p.input, p.measured, p.low, p.high, p.fitted, intercept + slope * p.fitted,
+                            p.temperature, p.min_prob) for p in self.points]
+        return DialCalibration(points, self.anchor, self.anchor_strength)
+
+    def strength_at(self, rating_input: float) -> float:
+        """The smoothed measured strength of an input (interpolated between the measured ones, flat beyond)."""
+        return float(np.interp(rating_input, self.inputs, [p.fitted for p in self.points]))
+
     def range(self, step: int = 50) -> tuple[int, int]:
         """The labels the dial offers: the measured range, rounded inwards to ``step``."""
         low = int(np.ceil(self.labels[0] / step) * step)
@@ -132,6 +153,20 @@ class DialCalibration:
         if self.anchor_strength is not None:
             out["anchor_strength"] = self.anchor_strength
         return out
+
+
+def fit_line(x: Sequence[float], y: Sequence[float], sd: Sequence[float]) -> tuple[float, float]:
+    """The weighted least-squares line ``y = intercept + slope * x`` (each point weighs ``1 / sd**2``); returns
+    ``(intercept, slope)``."""
+    if not len(x) == len(y) == len(sd) or len(x) < 2:
+        raise ValueError("need at least two points, each with x, y and sd")
+    if len(set(float(v) for v in x)) < 2:
+        raise ValueError("the points need at least two different x")
+    xs, ys = np.asarray(x, dtype=float), np.asarray(y, dtype=float)
+    w = 1.0 / np.maximum(np.asarray(sd, dtype=float), 1.0) ** 2
+    mx, my = np.average(xs, weights=w), np.average(ys, weights=w)
+    slope = float(np.sum(w * (xs - mx) * (ys - my)) / np.sum(w * (xs - mx) ** 2))
+    return float(my - slope * mx), slope
 
 
 def calibrate(bots: Sequence[dict], anchor: int = 1500, ladder: Sequence[dict] | None = None,

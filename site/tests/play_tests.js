@@ -1038,11 +1038,14 @@ test("the dial calibrated to game strength: labels are measured strength, imitat
   const [low, high] = [DIAL.min, DIAL.max];
   equal([$("rating").min, $("rating").max], [String(low), String(high)]);
   assert(site.ui.dial.guarded && site.ui.dial.ladder && site.ui.dial.strength, "a guarded dial calibrated to strength");
-  $("rating").value = "1500";
+  const mid = DIAL.points.find((p) => p.path >= 900 && p.path <= 2300);   // a label on the fitted settings
+  $("rating").value = String(mid.label);
   $("rating").dispatchEvent(new Event("input"));
   const note = () => $("dial-note").textContent;
-  assert(note().startsWith("Measured in games: 100 points on this dial are 100 Elo of strength"), note());
-  assert(note().includes("At 1500 it imitates players rated about 1500, and a quick Stockfish check"), note());
+  assert(note().startsWith(DIAL.scale ? `Measured on Lichess: each number is the Lichess rating the bot plays at (${DIAL.scale.games} rated`
+                                      : "Measured in games: 100 points on this dial are 100 Elo of strength"), note());
+  assert(note().includes(`At ${mid.label} it imitates players rated about ${Math.round(mid.input / 10) * 10}, and a quick `
+                         + "Stockfish check"), note());
   $("rating").value = String(low);
   $("rating").dispatchEvent(new Event("input"));
   assert(note().includes("with no blunder check"), note());
@@ -1053,7 +1056,7 @@ test("the dial calibrated to game strength: labels are measured strength, imitat
   const highest = site.samplingFor(high);
   assert(highest.keepBlunder <= lowest.keepBlunder && highest.keepMistake <= lowest.keepMistake,
          `stronger keeps fewer errors: ${JSON.stringify([lowest, highest])}`);
-  equal([site.modelRating(1500), site.modelRating(high)], [1500, 2300], "the anchor imitates 1500, the top 2300");
+  equal([site.modelRating(mid.label), site.modelRating(high)], [mid.input, 2300], "a fitted label imitates its input, the top 2300");
   const model = site.ui.model;
   const predict = model.predict.bind(model);
   const asked = [];

@@ -73,14 +73,17 @@ def main(argv: list[str] | None = None, write: Callable[[str], None] = print, se
             raise LichessError(f"{account.get('username', account.get('id'))} is not a BOT account "
                                "(upgrade it first; see this script's help)")
         policy = ChallengePolicy(speeds=args.speeds, rated=not args.casual_only, casual=not args.rated_only)
-        settings = GameSettings(rating=args.rating, match_opponent=args.match_opponent, offset=args.offset)
+        guard = None if args.no_guard else guard_from_config(cfg, log=write)
+        # With the guard, ratings come from the measured dial: keep matched ratings within the strengths it plays.
+        limits = {"min_rating": guard.dial.min, "max_rating": guard.dial.max} if guard is not None else {}
+        settings = GameSettings(rating=args.rating, match_opponent=args.match_opponent, offset=args.offset, **limits)
         write(f"Playing as {account.get('username', account['id'])}: "
               + (f"each opponent's rating {args.offset:+d}" if args.match_opponent else f"rated {args.rating}")
+              + (f" (within {guard.dial.min}-{guard.dial.max}, the measured dial)" if limits else "")
               + (f", in the style of {predictor.info.player}" if args.style else "")
               + f"; accepting {', '.join(args.speeds)}. Ctrl+C to stop.")
-        guard = None if args.no_guard else guard_from_config(cfg, log=write)
         if guard is not None:
-            write("With the blunder guard: it errs about as often as real players of its rating.")
+            write("With the blunder guard: it plays at the measured strength of its rating.")
         try:
             played = run_bot(client, lambda rating: make_bot(predictor, rating, sampling, guard,
                                                              explicit_sampling=args.temperature is not None),
