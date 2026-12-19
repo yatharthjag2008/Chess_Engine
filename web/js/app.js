@@ -532,6 +532,22 @@ export async function resumeFromUrl() {
   }
 }
 
+/** The slider's range from the server: the strengths the bot really plays (the measured dial with the guard). */
+async function loadRatingRange(slider, show) {
+  let health;
+  try {
+    health = await api.health();
+  } catch {
+    return;                                  // keep the page's 800-2400
+  }
+  if (!Number.isFinite(health.rating_min) || !Number.isFinite(health.rating_max)) return;
+  slider.min = String(health.rating_min);
+  slider.max = String(health.rating_max);
+  const value = Math.min(health.rating_max, Math.max(health.rating_min, Number(slider.value)));
+  slider.value = String(Math.round(value / 50) * 50);
+  show();
+}
+
 export function init() {
   ui.board = new Board($("board"), { promotionEl: $("promotion"), onMove: (uci) => playMove(uci) });
   ui.board.setLegalMoves([], null);
@@ -542,6 +558,7 @@ export function init() {
   showRating();
   loadSettings($("new-game"));
   showRating();
+  loadRatingRange(rating, showRating);
   for (const radio of document.querySelectorAll('#new-game input[name="adaptive"]')) {
     radio.addEventListener("change", () => renderDifficulty());
   }

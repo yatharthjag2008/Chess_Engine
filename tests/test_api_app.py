@@ -422,3 +422,18 @@ def test_styles_endpoint_and_playing_in_a_style(default_config: Config, tmp_path
         assert plain["style"] is None and plain["moves_san"] != ["a3"]
         missing = c.post("/api/games", json={"style": "nobody"})
         assert missing.status_code == 404 and missing.json()["error"] == "style_not_found"
+
+
+def test_health_offers_the_ratings_the_bot_plays(default_config: Config) -> None:
+    """With the blunder guard the dial's labels are measured strength, so the page offers only its range."""
+    from chess_engine.bot.guard import GuardedDial
+
+    guarded = default_config.model_copy(update={"bot": default_config.bot.model_copy(update={"guard": True})})
+    dial = GuardedDial.load(guarded.bot.guard_dial)
+    with TestClient(create_app(guarded, small_predictor())) as c:
+        body = c.get("/api/health").json()
+    assert (body["rating_min"], body["rating_max"]) == (dial.min, dial.max)
+    plain = default_config.model_copy(update={"bot": default_config.bot.model_copy(update={"guard": False})})
+    with TestClient(create_app(plain, small_predictor())) as c:
+        body = c.get("/api/health").json()
+    assert (body["rating_min"], body["rating_max"]) == (800, 2400)

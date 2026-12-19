@@ -41,7 +41,7 @@ from chess_engine.api.store import GameStore, Session
 from chess_engine.bot.adaptive import AdaptiveGame, ProfileStore, bot_rating_for
 from chess_engine.bot.clock import ChessClock, TimeControl
 from chess_engine.bot.game import Game, IllegalMoveError
-from chess_engine.bot.guard import guard_from_config
+from chess_engine.bot.guard import GuardedDial, guard_from_config
 from chess_engine.bot.hints import HintBudget, HintEngine, HintError, Tier
 from chess_engine.bot.player import BotPlayer, make_bot, sampling_from_config
 from chess_engine.bot.sampling import SamplingSettings
@@ -111,6 +111,17 @@ class GameService:
         return self._style_predictors[name]
 
     # ------------------------------------------------------------------ creating
+
+    def rating_range(self) -> tuple[int, int]:
+        """The ratings to offer: the measured dial's range when the guard plays (its labels are measured strength),
+        else 800-2400. Read from the dial file, so asking does not start Stockfish."""
+        if self.cfg.bot.guard and not (self._guard_checked and self._guard is None):
+            try:
+                dial = GuardedDial.load(self.cfg.bot.guard_dial)
+                return dial.min, dial.max
+            except (OSError, ValueError, KeyError):
+                pass
+        return 800, 2400
 
     def guard(self):
         """The blunder guard the config asks for (None if it is off or Stockfish is missing); made once."""

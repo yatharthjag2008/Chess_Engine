@@ -214,6 +214,8 @@ class Health(BaseModel):
     status: Literal["ok"]
     model: str
     games: int
+    rating_min: int = 800      # the ratings the bot plays: the measured dial's range with the blunder guard
+    rating_max: int = 2400
 
 
 # --------------------------------------------------------------------------- converters

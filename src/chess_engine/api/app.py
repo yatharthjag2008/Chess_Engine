@@ -195,7 +195,9 @@ def create_app(cfg: Config | None = None, predictor: MovePredictor | None = None
 
     @app.get("/api/health", response_model=Health)
     def health(request: Request) -> Health:
-        return Health(status="ok", model=request.app.state.model_name, games=len(service(request).store))
+        low, high = service(request).rating_range()
+        return Health(status="ok", model=request.app.state.model_name, games=len(service(request).store),
+                      rating_min=low, rating_max=high)
 
     @app.post("/api/games", response_model=GameState, status_code=201)
     def new_game(body: NewGameRequest, request: Request) -> GameState:
