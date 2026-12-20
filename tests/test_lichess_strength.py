@@ -183,7 +183,9 @@ def test_a_dropped_connection_is_waited_out(tmp_path) -> None:
     routes = {"/api/bot/online?nb=200": FakeResponse(lines=[_bot("Near", 1500)]),
               "/api/challenge/g1/show": FakeResponse(body={"status": "accepted"}),
               "/api/bot/game/stream/g1": FakeResponse(lines=_game_stream("g1", False, "white", "resign"))}
-    fake = _Flaky(routes, drops=2)
+    fake = _Flaky(routes, drops=1)
+    assert LichessClient(TOKEN, session=fake).online_bots(), "one drop is retried at once, quietly"
+    fake = _Flaky(routes, drops=4)                  # two requests that fail twice each
     fake.fail_posts["/api/challenge/Near"] = FakeResponse(200, {"challenge": {"id": "g1"}})
     logs: list[str] = []
     waits: list[float] = []

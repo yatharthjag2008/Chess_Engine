@@ -270,7 +270,8 @@ def test_run_bot_connects_again_when_lichess_drops_the_connection() -> None:
     from chess_engine.lichess_bot import run_bot
 
     challenge = {"type": "challenge", "challenge": _challenge() | {"id": "c1", "challenger": {"id": "fan", "name": "Fan"}}}
-    streams = [ConnectionError("Remote end closed connection without response"), [challenge], [challenge,
+    drop = ConnectionError("Remote end closed connection without response")
+    streams = [drop, drop, [challenge], [challenge,
                {"type": "gameStart", "game": {"gameId": "c1"}}]]
 
     class Dropping(FakeLichess):

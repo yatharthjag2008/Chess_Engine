@@ -88,15 +88,26 @@ class LichessClient:
                                response.status_code)
         return response
 
+    @staticmethod
+    def _twice(send: Callable[[], Any]) -> Any:
+        """Send, and once more at once if the connection drops: after a long wait the kept-alive connection
+        is often closed at Lichess's end, and the first request on it fails without an answer."""
+        try:
+            return send()
+        except OSError:                                    # requests' ConnectionError is an OSError
+            return send()
+
     def _get(self, path: str, stream: bool = False) -> Any:
-        response = self.session.get(self.base_url + path, headers=self._headers, stream=stream,
+        def send() -> Any:
+            return self.session.get(self.base_url + path, headers=self._headers, stream=stream,
                                     timeout=None if stream else self.timeout)
-        return self._check(response, f"GET {path}")
+        return self._check(self._twice(send), f"GET {path}")
 
     def _post(self, path: str, data: dict | None = None) -> Any:
-        response = self.session.post(self.base_url + path, headers=self._headers, data=data or {},
+        def send() -> Any:
+            return self.session.post(self.base_url + path, headers=self._headers, data=data or {},
                                      timeout=self.timeout)
-        return self._check(response, f"POST {path}")
+        return self._check(self._twice(send), f"POST {path}")
 
     def account(self) -> dict:
         return self._get("/api/account").json()
