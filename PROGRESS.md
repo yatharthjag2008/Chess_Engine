@@ -1844,3 +1844,41 @@ high there. If it is wrong, it is wrong the safer way: a bot a little stronger t
 that players rated 1100 beat. The site's note already says it may play somewhat stronger against people. Switching
 back is one command (`calibrate_dial.py --analyze-only --lichess` with no folders, then copy the dial to the
 calibration folder), should the people's games call for it.
+
+### Second Lichess run: the new labels hold (2026-12-19 to 12-20)
+
+The run suggested above played 10 rated 3+2 games at each of the new labels 900/1200/1500/1800, against Lichess
+bots within 150 of each ([report](reports/lichess/colab_128x10_500k_best_model_strength_2/report.md)). It waited
+out the challenge limit left by run 1 and finished in the night of 2026-12-20:
+
+| dial label | games | +/=/- | avg. opponent | Lichess performance (95%) | off by |
+|---:|---:|---:|---:|---:|---:|
+| 900 | 10 | 4/1/5 | 939 | 907 (682 to 1110) | +7 |
+| 1200 | 10 | 4/2/4 | 1250 | 1250 (1069 to 1443) | +50 |
+| 1500 | 10 | 6/1/3 | 1511 | 1612 (1423 to 1838) | +112 |
+| 1800 | 10 | 3/1/6 | 1766 | 1663 (1473 to 1815) | -137 |
+
+Every label's interval contains it, the labels are off by +8 on average (run 1: 230-620 too high), and performance
+rises 88 Elo per 100 dial points (run 1, on the old labels: 71). With scores between 35% and 65% these performances
+lean far less on the virtual draw than run 1's near-0% ones. Endings were ordinary: 34 mates, 4 draws, a resignation
+and a stalemate.
+
+**Refitted on both runs (94 games).** `calibrate_dial.py --analyze-only` now fits the line through all eight
+performances: **label = 289 + 0.673 x strength** (was 235 + 0.709 x strength from run 1 alone). The settings are
+unchanged; their labels move by at most about 40:
+
+| setting (path position) | label after run 1 | label now |
+|---:|---:|---:|
+| 604 (loose, imitating 900 players) | 900 | 920 |
+| 1662 (imitating 1662 players) | 1200 | 1205 |
+| 2356 (imitating 2300 players, guarded) | 1500 | 1489 |
+| 2634 (strict) | 1800 | 1773 |
+| 2900 (strictest, keeps no errors) | 2017 | 1980 |
+
+The dial now runs **800-1950**, since the strictest setting no longer reaches 2000. The 1500 and 1800 labels miss
+in opposite directions (+112, -137), where the line puts those settings at 1489 and 1773: either noise (10 games give
+an interval of about ±200) or the bot pool flattening near 1600-1700. More games at 1500-1800 would tell them apart,
+but neither miss is outside its interval, so the straight line stays.
+
+These are still ratings against Lichess bots. How the labels sit against people waits for the site's counted games
+and the accepted challenges (above).

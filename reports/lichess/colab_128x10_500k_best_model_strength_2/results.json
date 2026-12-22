@@ -1,0 +1,84 @@
+{
+  "setup": {
+    "model": "checkpoints/colab_128x10_500k/best_model.pt",
+    "clock": "3+2",
+    "rated": true,
+    "labels": [
+      900,
+      1200,
+      1500,
+      1800
+    ],
+    "games per label": 10,
+    "opponents within": 150,
+    "dial": "site/data/dial.json"
+  },
+  "labels": [
+    {
+      "label": 900,
+      "games": 10,
+      "score": 0.45,
+      "wins": 4,
+      "draws": 1,
+      "losses": 5,
+      "opponent_mean": 939.3,
+      "opponents": 2,
+      "performance": 907,
+      "low": 682,
+      "high": 1110,
+      "off_by": 7
+    },
+    {
+      "label": 1200,
+      "games": 10,
+      "score": 0.5,
+      "wins": 4,
+      "draws": 2,
+      "losses": 4,
+      "opponent_mean": 1250.0,
+      "opponents": 6,
+      "performance": 1250,
+      "low": 1069,
+      "high": 1443,
+      "off_by": 50
+    },
+    {
+      "label": 1500,
+      "games": 10,
+      "score": 0.65,
+      "wins": 6,
+      "draws": 1,
+      "losses": 3,
+      "opponent_mean": 1511.0,
+      "opponents": 8,
+      "performance": 1612,
+      "low": 1423,
+      "high": 1838,
+      "off_by": 112
+    },
+    {
+      "label": 1800,
+      "games": 10,
+      "score": 0.35,
+      "wins": 3,
+      "draws": 1,
+      "losses": 6,
+      "opponent_mean": 1765.9,
+      "opponents": 7,
+      "performance": 1663,
+      "low": 1473,
+      "high": 1815,
+      "off_by": -137
+    }
+  ],
+  "games": 40,
+  "uncounted": 0,
+  "endings": {
+    "mate": 34,
+    "draw": 4,
+    "resign": 1,
+    "stalemate": 1
+  },
+  "per_100": 88,
+  "mean_off_by": 8
+}

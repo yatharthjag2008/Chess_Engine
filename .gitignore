@@ -53,3 +53,6 @@ Thumbs.db
 
 # Assembled website (scripts/build_site.py); published by .github/workflows/pages.yml
 _site/
+
+# Lichess strength test: which bots are resting (scripts/lichess_strength.py), only needed while it runs
+reports/lichess/*/busy.json
