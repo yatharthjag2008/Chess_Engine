@@ -785,9 +785,27 @@ export function readForm() {
            style: data.get("style") || "" };
 }
 
+/** Usage count (anonymous) for a game given up unfinished by starting another: how far it had got and the strength.
+ *  "unplayed" if the player had not moved yet, else their material then: "ahead" or "behind" by 2 or more, or
+ *  "level". Players' scores per strength count only finished games, and a losing game is the likeliest to be given
+ *  up, so these say how much the scores flatter the players. (A tab closed for good is never counted: the game is
+ *  saved and would carry on at the next visit.) */
+function countAbandoned() {
+  if (!ui.chess || ui.over) return;
+  let state = "unplayed";
+  if (ui.chess.history({ verbose: true }).some((m) => m.color === ui.human)) {
+    const diff = captured(ui.startFen, ui.chess.fen()).diff;          // White's material minus Black's
+    const lead = ui.human === "w" ? diff : -diff;
+    state = lead >= 2 ? "ahead" : lead <= -2 ? "behind" : "level";
+  }
+  const mode = ui.adaptive && ui.adaptive.mode !== "off" ? `/${ui.adaptive.mode}` : "";
+  track(`game-abandoned/${state}/${ui.rating}${mode}`, "Game abandoned");
+}
+
 /** A new game: `start` (a chess.js game, see position.js) to carry on from a position, else the usual start. */
 export async function newGame({ rating, color, time = "none", start = null, difficulty = "off", hints = HINTS.limit,
                                 style = "" }) {
+  countAbandoned();                                         // the game it replaces, if that one was not finished
   chooseStyle(style);
   ui.chess = start || new Chess();
   const mode = ["between", "live"].includes(difficulty) ? difficulty : "off";

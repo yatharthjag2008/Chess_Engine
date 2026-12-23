@@ -1083,6 +1083,7 @@ test("the dial calibrated to game strength: labels are measured strength, imitat
 test("usage counts: games, results, hints and hand-overs, and nothing personal", async () => {
   site.ui.random = () => 0.5;
   (await import("../js/analytics.js")).clearPending();   // earlier tests' counts are not this one's
+  site.ui.chess = null;                                   // nor their unfinished game (it would count as given up)
   const sent = [];
   window.goatcounter = { count: (event) => sent.push(event.path) };
   try {
@@ -1096,6 +1097,24 @@ test("usage counts: games, results, hints and hand-overs, and nothing personal",
     await site.newGame({ rating: 1500, color: "white", difficulty: "live" });
     equal(sent, ["game-start/1500/5min", "hint/nudge", "game-end/loss/1500", "play/review-this-game",
                  "game-start/1500/untimed/live"]);
+    // A game given up for another counts as abandoned, with how far it got: before the player's first move ...
+    sent.length = 0;
+    await site.newGame({ rating: 1200, color: "white" });
+    equal(sent, ["game-abandoned/unplayed/1500/live", "game-start/1200/untimed"]);
+    // ... level on material, or behind (here a queen down from the start) ...
+    await site.play("e2e4");
+    const { Chess } = await import("../vendor/chess.js");
+    await site.newGame({ rating: 1200, color: "white",
+                         start: new Chess("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNB1KBNR w KQkq - 0 1") });
+    await site.play("e2e4");
+    await site.newGame({ rating: 1200, color: "white" });
+    equal(sent.filter((p) => p.startsWith("game-abandoned")), ["game-abandoned/unplayed/1500/live",
+          "game-abandoned/level/1200", "game-abandoned/behind/1200"]);
+    // ... but a finished game is not abandoned
+    sent.length = 0;
+    site.resign();
+    await site.newGame({ rating: 1200, color: "white" });
+    equal(sent, ["game-end/loss/1200", "game-start/1200/untimed"]);
     assert(sent.every((p) => !/[A-Z]|\s/.test(p)), "short anonymous paths only");
   } finally {
     delete window.goatcounter;

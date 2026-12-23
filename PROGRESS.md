@@ -1882,3 +1882,14 @@ but neither miss is outside its interval, so the straight line stays.
 
 These are still ratings against Lichess bots. How the labels sit against people waits for the site's counted games
 and the accepted challenges (above).
+
+### Counting games given up (2026-12-23)
+
+The first numbers from the site (`site_stats.py`, 2026-12-05 to 12-22): 209 visits, 43 unique users, 138 games
+started and 77 finished, of which players won 50, drew 8 and lost 19. A resignation already counts as a loss, but a
+game left unfinished by starting another was not counted at all, and a losing game is the likeliest to be left that
+way, so players' scores per strength flattered them by an unknown amount. The site now counts such a game as
+`game-abandoned/<state>/<strength>`: `unplayed` if the player had not moved yet, else their material at that moment
+(`ahead` or `behind` by 2 or more, or `level`). `site_stats.py` shows them beside each strength's score, and the score
+again with the games given up while behind counted as losses. A tab closed for good is still not counted: the game
+is saved and would carry on at the next visit, so it cannot be told apart from a break.

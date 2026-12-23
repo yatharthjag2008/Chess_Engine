@@ -5,7 +5,10 @@ The site counts with GoatCounter (site/js/analytics.js). This script adds those 
   - unique users: browsers that opened the site for the first time ("visitor/new"), counted since 2026-12-11;
   - games started and finished ("game-start/...", "game-end/win|loss|draw[/<strength>]"), by strength and clock;
   - from 2026-12-19, how players score at each strength (their wins, draws and losses against the bot there): the
-    dial's numbers come from games against Lichess bots, and these are games against people.
+    dial's numbers come from games against Lichess bots, and these are games against people;
+  - from 2026-12-23, games given up for a new one ("game-abandoned/<unplayed|level|ahead|behind>/<strength>"): a
+    losing game is the likeliest to be given up, so each strength's score is also shown with the games given up
+    while behind counted as losses.
 Before 2026-12-11 a game was counted only once per visitor every 8 hours, so older game counts are too low.
 
 Needs a GoatCounter API key in GOATCOUNTER_TOKEN: on goatcounter.com, your user name (top right) -> API ->
@@ -64,14 +67,18 @@ def summarise(hits: list[dict]) -> dict:
         if hit.get("event"):
             events[hit["path"].strip("/")] += hit["count"]
     started = {path: n for path, n in events.items() if path.startswith("game-start/")}
-    finished = Counter()
+    finished, abandoned = Counter(), Counter()
     scores: dict[str, Counter] = {}
     for path, n in events.items():
-        if path.startswith("game-end/"):
-            parts = path.split("/")                      # game-end/<result>[/<strength>][/<adaptive>]
+        parts = path.split("/")
+        if parts[0] == "game-end":                       # game-end/<result>[/<strength>][/<adaptive>]
             finished[parts[1]] += n
             if len(parts) > 2 and parts[2].isdigit():
                 scores.setdefault(parts[2], Counter())[parts[1]] += n
+        elif parts[0] == "game-abandoned" and len(parts) > 2:   # game-abandoned/<state>/<strength>[/<adaptive>]
+            abandoned[parts[1]] += n
+            if parts[2].isdigit():
+                scores.setdefault(parts[2], Counter())[f"abandoned_{parts[1]}"] += n
     by_strength, by_clock = Counter(), Counter()
     for path, n in started.items():
         parts = path.split("/")                          # game-start/<rating>/<clock>[/from-position][/<adaptive>]
@@ -80,7 +87,8 @@ def summarise(hits: list[dict]) -> dict:
             by_clock[parts[2]] += n
     return {"visits": visits, "unique_users": events[VISITOR_NEW],
             "games_started": sum(started.values()), "games_finished": sum(finished.values()),
-            "results": dict(finished), "by_strength": dict(by_strength), "by_clock": dict(by_clock),
+            "results": dict(finished), "games_abandoned": sum(abandoned.values()), "abandoned": dict(abandoned),
+            "by_strength": dict(by_strength), "by_clock": dict(by_clock),
             "players_by_strength": {k: dict(v) for k, v in sorted(scores.items(), key=lambda kv: int(kv[0]))},
             "pages": {hit["path"]: hit["count"] for hit in hits if not hit.get("event")}}
 
@@ -93,6 +101,9 @@ def render(stats: dict, start: datetime, end: datetime) -> str:
              f"  Games finished  {stats['games_finished']:>7,}"
              + (f"   ({', '.join(f'{k} {v}' for k, v in sorted(stats['results'].items()))})"
                 if stats["results"] else "")]
+    if stats.get("games_abandoned"):
+        lines.append(f"  Games given up  {stats['games_abandoned']:>7,}   (for a new game: "
+                     + ", ".join(f"{k} {v}" for k, v in sorted(stats["abandoned"].items())) + ")")
     for title, counts, key in [("Games by strength", stats["by_strength"], lambda kv: int(kv[0]) if kv[0].isdigit() else 0),
                                ("Games by clock", stats["by_clock"], lambda kv: -kv[1]),
                                ("Visits by page", stats["pages"], lambda kv: -kv[1])]:
@@ -102,10 +113,17 @@ def render(stats: dict, start: datetime, end: datetime) -> str:
     if rows:
         lines.append("Players' results by the bot's strength (their score; 50% means the strength matches theirs):")
         for strength, r in rows.items():
-            games = sum(r.values())
-            score = (r.get("win", 0) + 0.5 * r.get("draw", 0)) / games
-            lines.append(f"  {strength:>5}: {games:>4} games, won {r.get('win', 0)}, drew {r.get('draw', 0)}, "
-                         f"lost {r.get('loss', 0)}: {score:.0%}")
+            win, draw, loss = r.get("win", 0), r.get("draw", 0), r.get("loss", 0)
+            games = win + draw + loss
+            line = (f"  {strength:>5}: {games:>4} games, won {win}, drew {draw}, lost {loss}: "
+                    + (f"{(win + 0.5 * draw) / games:.0%}" if games else "-"))
+            gave_up = sum(n for k, n in r.items() if k.startswith("abandoned_"))
+            behind = r.get("abandoned_behind", 0)
+            if gave_up:
+                line += f"; given up {gave_up} ({behind} behind)"
+                if behind:
+                    line += f", counting those as losses {(win + 0.5 * draw) / (games + behind):.0%}"
+            lines.append(line)
     return "\n".join(lines)
 
 

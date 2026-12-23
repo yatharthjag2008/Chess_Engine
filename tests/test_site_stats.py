@@ -40,6 +40,27 @@ def test_players_scores_by_strength():
     assert "   1800:    4 games, won 0, drew 2, lost 2: 25%" in text
 
 
+ABANDONED = [
+    {"path_id": 14, "path": "game-abandoned/behind/1200", "event": True, "count": 4},
+    {"path_id": 15, "path": "game-abandoned/level/1200/live", "event": True, "count": 1},
+    {"path_id": 16, "path": "game-abandoned/unplayed/1800", "event": True, "count": 3},
+    {"path_id": 17, "path": "game-abandoned/ahead/900", "event": True, "count": 1},
+]
+
+
+def test_games_given_up_are_counted_and_shown_beside_each_strengths_score():
+    stats = site_stats.summarise(HITS + NEWER + ABANDONED)
+    assert stats["games_abandoned"] == 9
+    assert stats["abandoned"] == {"behind": 4, "level": 1, "unplayed": 3, "ahead": 1}
+    assert stats["games_finished"] == 17, "given-up games are not finished ones"
+    assert stats["players_by_strength"]["1200"] == {"win": 3, "loss": 1, "abandoned_behind": 4, "abandoned_level": 1}
+    text = site_stats.render(stats, datetime(2026, 12, 1, tzinfo=timezone.utc), datetime(2026, 12, 8, tzinfo=timezone.utc))
+    assert "Games given up        9   (for a new game: ahead 1, behind 4, level 1, unplayed 3)" in text
+    assert "   1200:    4 games, won 3, drew 0, lost 1: 75%; given up 5 (4 behind), counting those as losses 38%" in text
+    assert "   1800:    4 games, won 0, drew 2, lost 2: 25%; given up 3 (0 behind)" in text
+    assert "    900:    0 games, won 0, drew 0, lost 0: -; given up 1 (0 behind)" in text
+
+
 def test_summarise_counts_visits_users_and_games():
     stats = site_stats.summarise(HITS)
     assert stats["visits"] == 50
