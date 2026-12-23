@@ -173,6 +173,9 @@ def shoot(url_base: str, browser: str, tmp: Path, out: Path) -> list[str]:
             tools.send("Runtime.enable")
             tools.send("Emulation.setDeviceMetricsOverride", width=width, height=height, deviceScaleFactor=scale,
                        mobile=mobile)
+            if mobile:                               # a touch screen: no hover, coarse pointer (the touch tip shows)
+                tools.send("Emulation.setTouchEmulationEnabled", enabled=True, maxTouchPoints=5)
+                tools.send("Emulation.setEmitTouchEventsForMouse", enabled=True, configuration="mobile")
             for scene, (page, script) in SCENES.items():
                 target = f"{url_base}/{page}"
                 tools.send("Page.navigate", url=target)

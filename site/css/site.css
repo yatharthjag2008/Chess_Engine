@@ -71,3 +71,28 @@
 #review-pgn { width: 100%; box-sizing: border-box; font-family: ui-monospace, monospace; font-size: 0.85rem; }
 .review-options { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
 .review-options .primary { flex: 1 1 140px; }
+
+/* Phones and narrow windows (one column, see style.css): during a game its controls come right under the board, before
+   the New game form (the game panels are hidden until a game starts, so the form still comes first before one). */
+@media (max-width: 900px) {
+  #game-panel { order: 1; }
+  #hint-panel { order: 2; }
+  #thinking-panel { order: 3; }
+  #new-game { order: 4; }
+  .side-column .about { order: 5; }
+}
+/* Touch screens have no keys and no right-click: a short tip instead of the keyboard help. */
+.touch-help { display: none; }
+@media (hover: none) and (pointer: coarse) {
+  .touch-help { display: block; }
+  .hint.keys { display: none; }
+}
+/* The review page in one column: once a game is reviewed, the move looked at and the coach come under the board, and
+   the form for another game goes last (the panels are hidden until a review, so the form comes first before one). */
+@media (max-width: 900px) {
+  #detail-panel { order: 1; }
+  #coach-panel { order: 2; }
+  #summary-panel { order: 3; }
+  #moves-panel { order: 4; }
+  #review-form { order: 5; }
+}
