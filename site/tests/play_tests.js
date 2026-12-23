@@ -1121,6 +1121,75 @@ test("usage counts: games, results, hints and hand-overs, and nothing personal",
   }
 });
 
+test("your rating: asked once after a game, then counted (rounded) with each result; skip, change and forget", async () => {
+  site.ui.random = () => 0.5;
+  (await import("../js/analytics.js")).clearPending();
+  site.ui.chess = null;
+  localStorage.removeItem("human-chess-site.my-rating");
+  const sent = [];
+  window.goatcounter = { count: (event) => sent.push(event.path) };
+  const panel = $("rating-panel");
+  try {
+    await site.newGame({ rating: 1500, color: "white" });
+    assert(panel.hidden, "not during a game");
+    site.resign();
+    assert(!panel.hidden, "asked after the game");
+    equal(sent, ["game-start/1500/untimed", "game-end/loss/1500"], "nothing with a rating yet");
+    $("my-rating").value = "abc";
+    equal(site.saveMyRating(), false);
+    assert(!$("my-rating-error").hidden, "a number is asked for");
+    $("my-rating-site").value = "chesscom";
+    $("my-rating").value = "1437";
+    equal(site.saveMyRating(), true);
+    assert(panel.hidden && $("my-rating-error").hidden);
+    equal(site.myRating(), { site: "chesscom", rating: 1437 });
+    equal(sent.at(-1), "rated/chesscom/1400/loss/1500", "the game just finished counts too, rounded to 100");
+    assert($("rating-line").textContent.includes("Chess.com 1437"), "the result says what it was counted with");
+    // Afterwards each result is counted with it, and the panel does not ask again
+    sent.length = 0;
+    await site.newGame({ rating: 1200, color: "white" });
+    site.resign();
+    assert(panel.hidden, "asked only once");
+    equal(sent, ["game-start/1200/untimed", "game-end/loss/1200", "rated/chesscom/1400/loss/1200"]);
+    // A game given up partway counts as given up; one before the first move, from a position or with hints does not
+    sent.length = 0;
+    await site.newGame({ rating: 1200, color: "white" });
+    await site.play("e2e4");
+    await site.newGame({ rating: 1200, color: "white" });
+    equal(sent.filter((p) => p.startsWith("rated/")), ["rated/chesscom/1400/gave-up-level/1200"]);
+    sent.length = 0;
+    const { Chess } = await import("../vendor/chess.js");
+    await site.newGame({ rating: 1200, color: "white", start: new Chess("4k3/8/8/8/8/8/8/R3K3 w - - 0 1") });
+    site.resign();
+    equal(sent.filter((p) => p.startsWith("rated/")), [], "not from a position");
+    // Change it, then forget it: not counted, and not asked again
+    site.openRatingPanel();
+    assert(!panel.hidden && !$("my-rating-forget").hidden);
+    equal([$("my-rating-site").value, $("my-rating").value], ["chesscom", "1437"], "filled in to change");
+    site.forgetMyRating();
+    equal(site.myRating(), null);
+    sent.length = 0;
+    await site.newGame({ rating: 1500, color: "white" });
+    site.resign();
+    assert(panel.hidden, "forgotten: not asked again");
+    equal(sent, ["game-start/1500/untimed", "game-end/loss/1500"]);
+    // "No thanks" the first time: never asked again, nothing counted
+    localStorage.removeItem("human-chess-site.my-rating");
+    await site.newGame({ rating: 1500, color: "white" });
+    site.resign();
+    assert(!panel.hidden);
+    site.skipMyRating();
+    assert(panel.hidden);
+    await site.newGame({ rating: 1500, color: "white" });
+    site.resign();
+    assert(panel.hidden, "declined: not asked again");
+    assert(!sent.some((p) => p.startsWith("rated/")));
+  } finally {
+    delete window.goatcounter;
+    localStorage.removeItem("human-chess-site.my-rating");
+  }
+});
+
 test("the bot never plays a move the model rates under 5%, and favours likely ones", async () => {
   equal(site.SAMPLING, { temperature: 0.5, minProb: 0.05 });
   await site.newGame({ rating: 1500, color: "white" });

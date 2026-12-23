@@ -39,6 +39,28 @@
     </section>
 
     <aside class="side-column">
+      <section class="panel" id="rating-panel" hidden>
+        <h2>Your rating <span class="badge">optional</span></h2>
+        <p class="hint">It helps check that the bot's strength numbers are right for people, not just for other bots.
+          Only your rating, rounded to the nearest 100, is counted with each game's result and the bot's strength;
+          nothing that identifies you. This browser remembers it, so you are asked once.</p>
+        <div class="rating-fields">
+          <select id="my-rating-site" aria-label="Where your rating is from">
+            <option value="lichess">Lichess</option>
+            <option value="chesscom">Chess.com</option>
+            <option value="fide">FIDE or national</option>
+          </select>
+          <input id="my-rating" type="number" inputmode="numeric" min="100" max="3500" placeholder="e.g. 1400"
+                 aria-label="Your rating">
+        </div>
+        <p class="form-error" id="my-rating-error" role="alert" hidden></p>
+        <div class="actions">
+          <button type="button" class="primary" id="my-rating-save">Save</button>
+          <button type="button" id="my-rating-skip">No thanks</button>
+          <button type="button" id="my-rating-forget" hidden>Forget my rating</button>
+        </div>
+      </section>
+
       <form id="new-game" class="panel" autocomplete="off">
         <h2>New game</h2>
         <div class="segmented mode-switch" role="radiogroup" aria-label="Game mode">
@@ -158,7 +180,9 @@
           and which features are used (games started and finished, with the bot's strength and the result; hints,
           reviews, estimates) with
           <a href="https://www.goatcounter.com">GoatCounter</a>, anonymously and without cookies. To count each
-          visitor once, your browser remembers that it has been counted; no identifier is ever sent.</p>
+          visitor once, your browser remembers that it has been counted; no identifier is ever sent. If you give your
+          rating after a game (optional), it is counted too, rounded to the nearest 100, with each game's result;
+          <button type="button" class="link-button" id="my-rating-change">set or forget your rating</button>.</p>
         <p class="hint" id="model-note"></p>
       </section>
     </aside>

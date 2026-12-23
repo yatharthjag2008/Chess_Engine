@@ -1893,3 +1893,21 @@ way, so players' scores per strength flattered them by an unknown amount. The si
 (`ahead` or `behind` by 2 or more, or `level`). `site_stats.py` shows them beside each strength's score, and the score
 again with the games given up while behind counted as losses. A tab closed for good is still not counted: the game
 is saved and would carry on at the next visit, so it cannot be told apart from a break.
+
+### On phones, and the player's own rating (2026-12-23)
+
+**Phones.** Most visitors come from phones. In one column (900px and narrower) the play page showed the whole New
+game form between the board and the Moves panel, so Hint, Resign and the move buttons were about two screens down
+during a game. The game panels now come right under the board (they are hidden until a game starts, so the form
+still comes first before one), and the review page likewise puts the move looked at and the coach first and the
+form for another game last. Touch screens get a one-line tip instead of the keyboard and right-click help. No page
+is wider than a phone screen (`site_screenshots.py` checks; its phone run now emulates touch).
+
+**Your rating (optional).** Players' scores per strength cannot say how far a label is off without knowing who
+played. After a game the site now asks, once, for the player's rating (Lichess, Chess.com or FIDE/national); with
+it, each standard game without hints is also counted as `rated/<site>/<rating to 100>/<outcome>/<strength>`, the
+outcome being win, draw, loss or `gave-up-<level|ahead|behind>`, and the game just finished counts as soon as the
+rating is given. "No thanks" is remembered and never asked again; the privacy note links to changing or forgetting
+it. `site_stats.py` shows, per strength and rating site, the players' average rating, their score (given up while
+behind counted as a loss) and the rating the bot performed at against them. Ratings from different sites are on
+different scales, so each site is kept apart.

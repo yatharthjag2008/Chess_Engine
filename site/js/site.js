@@ -53,6 +53,8 @@ export const ui = {
   stylesBase: "styles/",
   fetchStyle: (name) => loadStyle(name, ui.stylesBase),   // replaceable in tests
   dial: makeDial(null),  // the honest rating dial (data/dial.json): labels are measured strength
+  ratingOpen: false,   // the "your rating" panel opened by hand (to change or forget it)
+  lastOutcome: null,   // the last finished game, for counting it with your rating: { outcome, strength, mode, sent }
 };
 
 /** The rating the model is told to imitate for the bot's strength `label` (see dial.js). */
@@ -201,7 +203,102 @@ const saved = {
   profile: stored("human-chess-site.adaptive"),  // your adaptive-difficulty rating and recent games
   handoff: stored("human-chess-site.analyse"),   // a game handed to the Analyse page
   review: stored("human-chess-site.review"),     // a game handed to the Review page
+  myRating: stored("human-chess-site.my-rating"), // the player's own rating, if given: { site, rating } or { declined }
 };
+
+// ------------------------------------------------------------------ your own rating (optional)
+// Asked once, after a game: with it, each counted result also carries the player's rating, rounded to 100, so the
+// site can tell how each strength plays against people of known rating (its numbers come from games against bots).
+
+export const RATING_SITES = { lichess: "Lichess", chesscom: "Chess.com", fide: "FIDE or national" };
+
+/** The player's rating as given ({ site, rating }), or null if not given (or declined). */
+export function myRating() {
+  const r = saved.myRating.load();
+  return r && RATING_SITES[r.site] && Number.isInteger(r.rating) && r.rating >= 100 && r.rating <= 3500 ? r : null;
+}
+
+/** Whether a game counts with the player's rating: a standard game from the start, without hints (a won position or
+ *  hints say little about how the bot's strength compares with the player's). */
+function countsWithRating() {
+  return ui.startFen === START && ui.hints.rated;
+}
+
+/** Count one game's outcome with the player's rating, if given (anonymous: the rating rounded to 100). */
+function countWithRating(outcome, strength, mode) {
+  const r = myRating();
+  if (!r) return false;
+  track(`rated/${r.site}/${Math.round(r.rating / 100) * 100}/${outcome}/${strength}${mode}`, "Result with your rating");
+  return true;
+}
+
+/** The panel asks after a finished game until answered, or when opened by hand. */
+function renderRatingPanel() {
+  const panel = $("rating-panel");
+  if (!panel) return;
+  const answer = saved.myRating.load();
+  panel.hidden = !(ui.ratingOpen || (ui.over && answer === null && ui.lastOutcome));
+  const r = myRating();
+  $("my-rating-forget").hidden = !r;
+  $("my-rating-skip").textContent = r ? "Cancel" : "No thanks";
+}
+
+export function openRatingPanel() {
+  const r = myRating();
+  if (r) {
+    $("my-rating-site").value = r.site;
+    $("my-rating").value = String(r.rating);
+  }
+  $("my-rating-error").hidden = true;
+  ui.ratingOpen = true;
+  renderRatingPanel();
+  $("rating-panel").scrollIntoView?.({ block: "nearest" });
+}
+
+/** Save the rating typed in; the game just finished is counted with it too. False (and a message) if it is not one. */
+export function saveMyRating() {
+  const rating = Number($("my-rating").value);
+  const error = $("my-rating-error");
+  if (!Number.isInteger(rating) || rating < 100 || rating > 3500) {
+    error.textContent = "Type a whole number between 100 and 3500.";
+    error.hidden = false;
+    return false;
+  }
+  error.hidden = true;
+  saved.myRating.save({ site: $("my-rating-site").value in RATING_SITES ? $("my-rating-site").value : "lichess", rating });
+  ui.ratingOpen = false;
+  const last = ui.lastOutcome;
+  if (last && !last.sent) last.sent = countWithRating(last.outcome, last.strength, last.mode);
+  renderRatingPanel();
+  renderRatingLine();
+  return true;
+}
+
+export function skipMyRating() {
+  if (!myRating()) saved.myRating.save({ declined: true });
+  ui.ratingOpen = false;
+  renderRatingPanel();
+}
+
+export function forgetMyRating() {
+  saved.myRating.save({ declined: true });     // forgotten, and not asked again
+  ui.ratingOpen = false;
+  renderRatingPanel();
+  renderRatingLine();
+}
+
+/** Under the result: the rating the game was counted with, and a way to change it. */
+function renderRatingLine() {
+  const line = document.getElementById("rating-line");
+  if (!line) return;
+  const r = myRating();
+  line.hidden = !r || !ui.lastOutcome?.sent;
+  if (line.hidden) return;
+  const change = Object.assign(document.createElement("button"), { type: "button", className: "link-button",
+                                                                   textContent: "change" });
+  change.addEventListener("click", openRatingPanel);
+  line.replaceChildren(`Counted with your rating (${RATING_SITES[r.site]} ${r.rating}): `, change);
+}
 
 /** Your rating for adaptive difficulty (read once from this browser). */
 export function profile() {
@@ -414,6 +511,7 @@ export function render() {
   $("takeback").disabled = ui.over || ui.busy || humanMoves === 0 || Boolean(ui.clock);   // not in timed games
   $("resign").disabled = ui.over || ui.busy;
   renderHintControls(humanToMove);
+  renderRatingPanel();
   const end = outcome();
   ui.board.el.classList.toggle("viewing", viewing);
   if (viewing) setStatus(`${lookingAt(shown.move)} End, or a click on the board, returns to the game.`);
@@ -640,8 +738,11 @@ function finish(text, winner) {
   // Usage count (anonymous): the result and the strength it was played at (how people score at each label: the
   // dial's numbers come from games against bots), and the adaptive mode; nothing else.
   const mode = ui.adaptive.mode === "off" ? "" : `/${ui.adaptive.mode}`;
-  track(`game-end/${winner === null ? "draw" : winner === ui.human ? "win" : "loss"}/${ui.rating}${mode}`,
-        "Game finished");
+  const outcome = winner === null ? "draw" : winner === ui.human ? "win" : "loss";
+  track(`game-end/${outcome}/${ui.rating}${mode}`, "Game finished");
+  // With the player's rating, if given (else asked for below, and this game counted once it is given)
+  ui.lastOutcome = countsWithRating() ? { outcome, strength: ui.rating, mode, sent: false } : null;
+  if (ui.lastOutcome) ui.lastOutcome.sent = countWithRating(outcome, ui.rating, mode);
   recordResult(winner);
   const banner = $("result-banner");
   const heading = document.createElement("h2");
@@ -661,6 +762,8 @@ function finish(text, winner) {
     rating.textContent = `Your rating: ${Math.round(r.before)} \u2192 ${Math.round(r.after)}. Next bot: ${r.next}.`;
     lines.push(rating);
   }
+  lines.push(Object.assign(document.createElement("p"), { id: "rating-line", className: "rating-line",
+                                                          hidden: true }));
   const actions = document.createElement("div");
   actions.className = "actions";
   const again = document.createElement("button");
@@ -679,6 +782,8 @@ function finish(text, winner) {
   actions.append(again, reviewIt, close);
   banner.replaceChildren(...lines, actions);
   banner.hidden = false;
+  renderRatingLine();
+  renderRatingPanel();
   ui.board.setLegalMoves([], null);
   $("takeback").disabled = $("resign").disabled = true;
   saved.game.save(snapshot());
@@ -800,6 +905,7 @@ function countAbandoned() {
   }
   const mode = ui.adaptive && ui.adaptive.mode !== "off" ? `/${ui.adaptive.mode}` : "";
   track(`game-abandoned/${state}/${ui.rating}${mode}`, "Game abandoned");
+  if (state !== "unplayed" && countsWithRating()) countWithRating(`gave-up-${state}`, ui.rating, mode);
 }
 
 /** A new game: `start` (a chess.js game, see position.js) to carry on from a position, else the usual start. */
@@ -826,6 +932,8 @@ export async function newGame({ rating, color, time = "none", start = null, diff
   ui.human = color === "black" ? "b" : "w";
   ui.over = false;
   ui.last = null;
+  ui.lastOutcome = null;
+  ui.ratingOpen = false;
   $("result-banner").hidden = true;
   ui.board.setOrientation(color === "black" ? "black" : "white");
   ui.sounds.play("start");
@@ -1016,6 +1124,11 @@ export async function init(modelBase = "model/", dataBase = modelBase.replace(/m
   $("hint").addEventListener("click", () => askHint());
   $("hint-more").addEventListener("click", () => askHint());
   $("resign").addEventListener("click", resign);
+  $("my-rating-save").addEventListener("click", saveMyRating);
+  $("my-rating-skip").addEventListener("click", skipMyRating);
+  $("my-rating-forget").addEventListener("click", forgetMyRating);
+  $("my-rating-change").addEventListener("click", openRatingPanel);
+  $("my-rating").addEventListener("keydown", (event) => { if (event.key === "Enter") saveMyRating(); });
   $("download").addEventListener("click", download);
   $("copy-fen").addEventListener("click", copyFen);
   $("analyse-game").addEventListener("click", () => analyseGame());

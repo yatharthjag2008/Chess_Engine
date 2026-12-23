@@ -8,7 +8,11 @@ The site counts with GoatCounter (site/js/analytics.js). This script adds those 
     dial's numbers come from games against Lichess bots, and these are games against people;
   - from 2026-12-23, games given up for a new one ("game-abandoned/<unplayed|level|ahead|behind>/<strength>"): a
     losing game is the likeliest to be given up, so each strength's score is also shown with the games given up
-    while behind counted as losses.
+    while behind counted as losses;
+  - from 2026-12-23, results with the player's own rating, if they gave it ("rated/<site>/<rating to 100>/<outcome>/
+    <strength>"): per strength and rating site, the players' average rating, their score and the rating the bot
+    performed at against them (the average plus the Elo difference the score implies, with one virtual draw).
+    Ratings from different sites are on different scales, so each site is shown on its own.
 Before 2026-12-11 a game was counted only once per visitor every 8 hours, so older game counts are too low.
 
 Needs a GoatCounter API key in GOATCOUNTER_TOKEN: on goatcounter.com, your user name (top right) -> API ->
@@ -24,6 +28,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import sys
 import time
@@ -35,6 +40,23 @@ from datetime import datetime, timedelta, timezone
 
 SITE = "https://yatharthjaggi.goatcounter.com"
 VISITOR_NEW = "visitor/new"
+SITE_NAMES = {"lichess": "Lichess", "chesscom": "Chess.com", "fide": "FIDE/national"}
+POINTS = {"win": 1.0, "draw": 0.5, "loss": 0.0, "gave-up-behind": 0.0}   # given up level or ahead: not counted
+
+
+def performance(games: list[tuple[int, str, int]]) -> dict | None:
+    """From (player rating, outcome, count): the players' average rating, their score and the bot's performance
+    against them (average rating minus the Elo difference their score implies; one virtual draw against the average
+    keeps 0% and 100% finite). None without a counted game."""
+    counted = [(rating, POINTS[outcome], n) for rating, outcome, n in games if outcome in POINTS]
+    total = sum(n for _, _, n in counted)
+    if not total:
+        return None
+    average = sum(rating * n for rating, _, n in counted) / total
+    points = sum(p * n for _, p, n in counted)
+    score = (points + 0.5) / (total + 1)
+    return {"games": total, "average": round(average), "score": round(points / total, 3),
+            "bot_performance": round(average - 400 * math.log10(score / (1 - score)))}
 
 
 def fetch_hits(token: str, start: datetime, end: datetime, site: str = SITE, opener=urllib.request.urlopen) -> list[dict]:
@@ -69,8 +91,12 @@ def summarise(hits: list[dict]) -> dict:
     started = {path: n for path, n in events.items() if path.startswith("game-start/")}
     finished, abandoned = Counter(), Counter()
     scores: dict[str, Counter] = {}
+    rated: dict[str, dict[str, list]] = {}
     for path, n in events.items():
         parts = path.split("/")
+        if parts[0] == "rated" and len(parts) > 4 and parts[2].isdigit() and parts[4].isdigit():
+            # rated/<site>/<player rating>/<outcome>/<strength>[/<adaptive>]
+            rated.setdefault(parts[4], {}).setdefault(parts[1], []).append((int(parts[2]), parts[3], n))
         if parts[0] == "game-end":                       # game-end/<result>[/<strength>][/<adaptive>]
             finished[parts[1]] += n
             if len(parts) > 2 and parts[2].isdigit():
@@ -90,6 +116,9 @@ def summarise(hits: list[dict]) -> dict:
             "results": dict(finished), "games_abandoned": sum(abandoned.values()), "abandoned": dict(abandoned),
             "by_strength": dict(by_strength), "by_clock": dict(by_clock),
             "players_by_strength": {k: dict(v) for k, v in sorted(scores.items(), key=lambda kv: int(kv[0]))},
+            "with_rating": {strength: {site: perf for site, games in sorted(sites.items())
+                                       if (perf := performance(games))}
+                            for strength, sites in sorted(rated.items(), key=lambda kv: int(kv[0]))},
             "pages": {hit["path"]: hit["count"] for hit in hits if not hit.get("event")}}
 
 
@@ -124,6 +153,14 @@ def render(stats: dict, start: datetime, end: datetime) -> str:
                 if behind:
                     line += f", counting those as losses {(win + 0.5 * draw) / (games + behind):.0%}"
             lines.append(line)
+    with_rating = {k: v for k, v in (stats.get("with_rating") or {}).items() if v}
+    if with_rating:
+        lines.append("Against players who gave their rating (each site's ratings on its own scale; given up while "
+                     "behind = a loss):")
+        for strength, sites in with_rating.items():
+            lines.append(f"  {strength:>5}: " + "; ".join(
+                f"{SITE_NAMES.get(site, site)} {p['games']} games, players about {p['average']}, scored "
+                f"{p['score']:.0%}: the bot played like about {p['bot_performance']}" for site, p in sites.items()))
     return "\n".join(lines)
 
 

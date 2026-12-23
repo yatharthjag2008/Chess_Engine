@@ -61,6 +61,38 @@ def test_games_given_up_are_counted_and_shown_beside_each_strengths_score():
     assert "    900:    0 games, won 0, drew 0, lost 0: -; given up 1 (0 behind)" in text
 
 
+RATED = [
+    {"path_id": 20, "path": "rated/lichess/1400/win/1200", "event": True, "count": 3},
+    {"path_id": 21, "path": "rated/lichess/1600/loss/1200", "event": True, "count": 1},
+    {"path_id": 22, "path": "rated/lichess/1200/gave-up-behind/1200/live", "event": True, "count": 1},
+    {"path_id": 23, "path": "rated/lichess/1400/gave-up-level/1200", "event": True, "count": 2},
+    {"path_id": 24, "path": "rated/chesscom/1000/draw/1200", "event": True, "count": 2},
+    {"path_id": 25, "path": "rated/fide/1800/gave-up-ahead/1500", "event": True, "count": 1},
+]
+
+
+def test_performance_from_rated_games():
+    perf = site_stats.performance([(1400, "win", 1), (1400, "loss", 1)])
+    assert perf == {"games": 2, "average": 1400, "score": 0.5, "bot_performance": 1400}
+    strong = site_stats.performance([(1400, "win", 3), (1400, "loss", 1)])
+    assert strong["score"] == 0.75 and strong["bot_performance"] < 1400, "players scored well: the bot played weaker"
+    assert site_stats.performance([(1400, "win", 9)])["bot_performance"] == 888, "9.5 of 10 with the virtual draw: finite"
+    assert site_stats.performance([(1400, "gave-up-level", 2)]) is None, "given up level: not a result"
+
+
+def test_results_with_the_players_rating_by_strength_and_site():
+    stats = site_stats.summarise(HITS + RATED)
+    lichess = stats["with_rating"]["1200"]["lichess"]
+    assert lichess["games"] == 5, "3 wins, 1 loss, 1 given up behind (given up level is left out)"
+    assert lichess["average"] == round((1400 * 3 + 1600 + 1200) / 5) and lichess["score"] == 0.6
+    assert stats["with_rating"]["1200"]["chesscom"]["score"] == 0.5
+    assert stats["with_rating"]["1500"] == {}, "only a game given up ahead"
+    text = site_stats.render(stats, datetime(2026, 12, 1, tzinfo=timezone.utc), datetime(2026, 12, 8, tzinfo=timezone.utc))
+    assert ("   1200: Chess.com 2 games, players about 1000, scored 50%: the bot played like about 1000; "
+            f"Lichess 5 games, players about 1400, scored 60%: the bot played like about {lichess['bot_performance']}") in text
+    assert "   1500:" not in text.split("gave their rating")[1]
+
+
 def test_summarise_counts_visits_users_and_games():
     stats = site_stats.summarise(HITS)
     assert stats["visits"] == 50
